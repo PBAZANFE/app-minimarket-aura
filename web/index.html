@@ -31,6 +31,19 @@
 
   <title>minimarket_app</title>
   <link rel="manifest" href="manifest.json">
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyAUNEfFcIxgOwuLpiw1HlCPTkMJHkdu_ic",
+      authDomain: "minimarket-aura.firebaseapp.com",
+      projectId: "minimarket-aura",
+      storageBucket: "minimarket-aura.firebasestorage.app",
+      messagingSenderId: "30983630162",
+      appId: "1:30983630162:web:509c877bef40d7da6a1e8b"
+    };
+    window.firebaseApp = initializeApp(firebaseConfig);
+  </script>
 </head>
 <body>
   <!--
