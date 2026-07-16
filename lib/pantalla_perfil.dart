@@ -197,6 +197,33 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     );
   }
 
+  void _mostrarAlertaVerificacion() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.lock_rounded, color: Colors.amber.shade600, size: 28),
+            const SizedBox(width: 12),
+            const Text('Verificación requerida', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: Text(
+          'Debes verificar tu cuenta de correo electrónico para acceder a esta funcionalidad. '
+          'Ve a Configuracion > Seguridad > Y verifica tu perfil.',
+          style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _cerrarSesion() async {
     await _authService.cerrarSesion();
     if (mounted) {
@@ -386,6 +413,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                     titulo: 'Puntos Aura',
                     valor: '$_puntosAura',
                     onTap: _mostrarModalCanjearPuntos,
+                    bloqueado: !_correoVerificado,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -406,6 +434,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                             MaterialPageRoute(builder: (context) => const PantallaCupones()),
                           );
                         },
+                        bloqueado: !_correoVerificado,
                       );
                     },
                   ),
@@ -434,6 +463,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             child: Column(
               children: [
                 _construirOpcionMenu(Icons.location_on_rounded, 'Direcciones de Envío',
+                    bloqueado: !_correoVerificado,
                     onTap: () {
                   Navigator.push(
                     context,
@@ -442,6 +472,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   );
                 }),
                 _construirOpcionMenu(Icons.credit_card_rounded, 'Métodos de Pago',
+                    bloqueado: !_correoVerificado,
                     onTap: () {
                   Navigator.push(
                     context,
@@ -510,9 +541,10 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     required String titulo,
     required String valor,
     VoidCallback? onTap,
+    bool bloqueado = false,
   }) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: bloqueado ? _mostrarAlertaVerificacion : onTap,
       child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -533,10 +565,14 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: fondoIcono,
+              color: bloqueado ? Colors.grey.shade100 : fondoIcono,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icono, color: colorIcono, size: 24),
+            child: Icon(
+              bloqueado ? Icons.lock_rounded : icono,
+              color: bloqueado ? Colors.grey.shade400 : colorIcono,
+              size: 24,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -544,16 +580,16 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: textLightColor,
+              color: bloqueado ? Colors.grey.shade400 : textLightColor,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            valor,
+            bloqueado ? 'Bloqueado' : valor,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: bloqueado ? 15 : 20,
               fontWeight: FontWeight.w800,
-              color: textColor,
+              color: bloqueado ? Colors.grey.shade400 : textColor,
             ),
           ),
         ],
@@ -563,14 +599,14 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   }
 
   // Componente Reutilizable: Botón de Menú
-  Widget _construirOpcionMenu(IconData icon, String title, {VoidCallback? onTap}) {
+  Widget _construirOpcionMenu(IconData icon, String title, {VoidCallback? onTap, bool bloqueado = false}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          onTap: onTap ?? () {},
+          onTap: bloqueado ? _mostrarAlertaVerificacion : (onTap ?? () {}),
           borderRadius: BorderRadius.circular(20),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -583,10 +619,14 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
+                    color: bloqueado ? Colors.grey.shade100 : Colors.grey.shade50,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: Colors.grey.shade600, size: 24),
+                  child: Icon(
+                    bloqueado ? Icons.lock_rounded : icon,
+                    color: bloqueado ? Colors.grey.shade400 : Colors.grey.shade600,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -595,11 +635,15 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: textColor,
+                      color: bloqueado ? Colors.grey.shade400 : textColor,
                     ),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: Colors.grey.shade300),
+                Icon(
+                  bloqueado ? Icons.lock_rounded : Icons.chevron_right_rounded,
+                  color: bloqueado ? Colors.grey.shade300 : Colors.grey.shade300,
+                  size: bloqueado ? 16 : 24,
+                ),
               ],
             ),
           ),

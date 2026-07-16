@@ -101,6 +101,27 @@ class AuthService extends ChangeNotifier {
     });
   }
 
+  Future<void> actualizarPerfil({
+    required String nombre,
+    required String apellido,
+    required String telefono,
+    required String fechaNacimiento,
+    required String photoUrl,
+  }) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+
+    await _firestore.collection('usuarios-clientes').doc(uid).update({
+      'nombre': nombre,
+      'apellido': apellido,
+      'telefono': telefono,
+      'fechaNacimiento': fechaNacimiento,
+      'photoUrl': photoUrl,
+    });
+
+    notifyListeners();
+  }
+
   Future<void> cerrarSesion() async {
     await _auth.signOut();
     notifyListeners();

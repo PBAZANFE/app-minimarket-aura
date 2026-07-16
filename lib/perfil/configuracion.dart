@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'editar_perfil.dart';
 
 class PantallaConfiguracion extends StatefulWidget {
   const PantallaConfiguracion({super.key});
@@ -40,7 +41,12 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
                     _construirItemOpcion(
                       icono: Icons.person_outline_rounded,
                       titulo: 'Editar Perfil',
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const PantallaEditarPerfil()),
+                        );
+                      },
                     ),
                     _construirDivider(),
                     _construirItemOpcion(
