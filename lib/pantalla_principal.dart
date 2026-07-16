@@ -1,24 +1,42 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'pantalla_catalogo.dart';
-import 'pantalla_cupones.dart';
+import 'perfil/mis_pedidos.dart';
+import 'pantalla_perfil.dart';
+import 'carrito/carrito.dart';
+import 'servicios/carrito_service.dart';
+import 'servicios/favoritos_service.dart';
 import 'modelos/producto.dart';
 import 'servicios/carga_productos.dart';
 
 class PantallaPrincipal extends StatefulWidget {
-  const PantallaPrincipal({super.key});
+  final int initialTab;
+  const PantallaPrincipal({super.key, this.initialTab = 0});
 
   @override
   State<PantallaPrincipal> createState() => _PantallaPrincipalState();
 }
 
 class _PantallaPrincipalState extends State<PantallaPrincipal> {
+  final CarritoService _carritoService = CarritoService();
   final PageController _pageController = PageController();
   int _paginaActual = 0;
-  int _indiceNav = 0;
-  String _categoriaSeleccionada = 'Frutas y Verduras';
+  late int _indiceNav;
+  String _categoriaSeleccionada = 'Todos';
   List<Producto> _productosDestacados = [];
   Timer? _timer;
+  final FavoritosService _favoritosService = FavoritosService();
+
+  static const Map<String, Color> _colorCategoria = {
+    'Frutas y Verduras': Color(0xFF10B981),
+    'Lácteos': Color(0xFF3B82F6),
+    'Carnes': Color(0xFFEF4444),
+    'Abarrotes': Color(0xFFF59E0B),
+    'Bebidas': Color(0xFF06B6D4),
+    'Embutidos': Color(0xFFEC4899),
+    'Higiene y Salud': Color(0xFF8B5CF6),
+    'Limpieza': Color(0xFF14B8A6),
+  };
 
   // Paleta de colores minimalista y verde
   static const Color primaryGreen = Color(0xFF059669);
@@ -55,8 +73,38 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   @override
   void initState() {
     super.initState();
+    _indiceNav = widget.initialTab;
     _iniciarAutoSlide();
     _cargarDestacados();
+  }
+
+  Color _colorPara(String categoria) {
+    return _colorCategoria[categoria] ?? const Color(0xFF6B7280);
+  }
+
+  void _toggleFavorito(String nombre) {
+    final eraFavorito = _favoritosService.isFavorito(nombre);
+    _favoritosService.toggle(nombre);
+    if (!eraFavorito) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.favorite, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('Agregado a favoritos',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 1),
+          backgroundColor: const Color(0xFF064E3B),
+        ),
+      );
+    }
+    setState(() {});
   }
 
   Future<void> _cargarDestacados() async {
@@ -111,33 +159,41 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
           ],
         ),
         actions: [
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.shopping_bag_outlined, color: textColor),
-                onPressed: () {},
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: bgColor, width: 1.5),
-                  ),
-                  child: const Text(
-                    '3',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
+          ListenableBuilder(
+            listenable: _carritoService,
+            builder: (context, _) {
+              final cantidad = _carritoService.cantidadTotal;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (cantidad > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$cantidad',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
+                  IconButton(
+                    icon: const Icon(Icons.shopping_cart_outlined, color: textColor),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const PantallaCarrito()),
+                      );
+                    },
                   ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
           const SizedBox(width: 8),
         ],
@@ -203,8 +259,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
             ),
           ),
           PantallaCatalogo(categoriaInicial: _categoriaSeleccionada),
-          const PantallaCupones(),
-          _construirPlaceholder('Perfil', Icons.person_outline),
+          const PantallaMisPedidos(),
+          const PantallaPerfil(),
         ],
       ),
       bottomNavigationBar: Container(
@@ -227,9 +283,9 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                 selectedIcon: Icon(Icons.grid_view_rounded, color: primaryGreen),
                 label: 'Catálogo'),
             NavigationDestination(
-                icon: Icon(Icons.card_giftcard_outlined),
-                selectedIcon: Icon(Icons.card_giftcard, color: primaryGreen),
-                label: 'Cupones'),
+                icon: Icon(Icons.shopping_bag_outlined),
+                selectedIcon: Icon(Icons.shopping_bag_rounded, color: primaryGreen),
+                label: 'Pedidos'),
             NavigationDestination(
                 icon: Icon(Icons.person_outline),
                 selectedIcon: Icon(Icons.person, color: primaryGreen),
@@ -401,133 +457,196 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columnas,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.65,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 0.78,
       ),
       itemCount: productos.length,
       itemBuilder: (context, index) {
         final prod = productos[index];
-        final colorBase =
-            Color(int.parse(prod.color.replaceFirst('#', '0xFF')));
+        final catColor = _colorPara(prod.categoria);
+
         return Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF3F4F6), width: 1), // Borde muy fino
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02), // Sombra hiper sutil
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      prod.imagen,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          width: double.infinity,
-                          color: const Color(0xFFF3F4F6),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                  : null,
-                              color: colorBase,
-                              strokeWidth: 2,
-                            ),
-                          ),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: double.infinity,
-                          color: const Color(0xFFF3F4F6),
-                          child: Center(
-                            child: Icon(
-                              Icons.image_not_supported_outlined,
-                              size: 32,
-                              color: Colors.grey.shade400,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  prod.nombre,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: Color(0xFF111827),
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      prod.precio,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: Color(0xFF059669), // Precio en verde esmeralda
+                    Expanded(
+                      child: Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: prod.imagen.isNotEmpty
+                              ? Image.network(
+                                  prod.imagen,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Container(
+                                      width: double.infinity,
+                                      color: const Color(0xFFF3F4F6),
+                                      child: Center(
+                                        child: CircularProgressIndicator(
+                                          value: loadingProgress.expectedTotalBytes != null
+                                              ? loadingProgress.cumulativeBytesLoaded /
+                                                  loadingProgress.expectedTotalBytes!
+                                              : null,
+                                          color: catColor,
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      width: double.infinity,
+                                      color: const Color(0xFFF3F4F6),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.image_not_supported_outlined,
+                                          size: 32,
+                                          color: Colors.grey.shade400,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                )
+                              : Container(
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: catColor.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      size: 50,
+                                      color: catColor.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
+                    const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF059669),
-                        borderRadius: BorderRadius.circular(10),
+                        color: catColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Icon(Icons.add_rounded,
-                          color: Colors.white, size: 20), // Icono '+' más limpio
+                      child: Text(
+                        prod.categoria,
+                        style: TextStyle(
+                          color: catColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      prod.nombre,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF111827),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    const Row(
+                      children: [
+                        Icon(Icons.access_time,
+                            size: 12, color: Color(0xFF6B7280)),
+                        SizedBox(width: 4),
+                        Text(
+                          '10-15 MIN',
+                          style: TextStyle(
+                              fontSize: 10, color: Color(0xFF6B7280)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          prod.precio,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        Material(
+                          color: const Color(0xFF064E3B),
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => _carritoService.agregarProducto(prod),
+                            child: const SizedBox(
+                              height: 32,
+                              width: 32,
+                              child: Icon(Icons.add,
+                                  color: Colors.white, size: 20),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _toggleFavorito(prod.nombre),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Icon(
+                          _favoritosService.isFavorito(prod.nombre)
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          key: ValueKey(_favoritosService.isFavorito(prod.nombre)),
+                          color: Colors.pink.shade400,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
-    );
-  }
-
-  Widget _construirPlaceholder(String titulo, IconData icono) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icono, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
-          Text(
-            titulo,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey.shade500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'servicios/cupon_service.dart';
 
 class PantallaCupones extends StatefulWidget {
   const PantallaCupones({super.key});
@@ -8,19 +9,31 @@ class PantallaCupones extends StatefulWidget {
 }
 
 class _PantallaCuponesState extends State<PantallaCupones> {
-  // Paleta de colores Aura (Verdes)
-  final Color primaryGreen = const Color(0xFF059669); // Verde esmeralda oscuro
-  final Color lightGreen = const Color(0xFF10B981); // Verde esmeralda claro
-  final Color accentColor = const Color(0xFF047857); // Verde más oscuro para acentos
+  final CuponService _cuponService = CuponService();
+  final Color primaryGreen = const Color(0xFF059669);
+  final Color lightGreen = const Color(0xFF10B981);
+  final Color accentColor = const Color(0xFF047857);
   final Color bgColor = const Color(0xFFF9FAFB);
   final Color textColor = const Color(0xFF111827);
 
-  String _filtroSeleccionado = 'Mis cupones';
-  final List<String> _filtros = [
-    'Mis cupones',
-    'Cupón Exclusivo',
-    'Mes cumpleañero'
-  ];
+  String _filtroSeleccionado = 'Disponibles';
+  final List<String> _filtros = ['Disponibles', 'Usados', 'Expirados'];
+
+  @override
+  void initState() {
+    super.initState();
+    _cuponService.addListener(_onChanged);
+  }
+
+  @override
+  void dispose() {
+    _cuponService.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,21 +41,15 @@ class _PantallaCuponesState extends State<PantallaCupones> {
       backgroundColor: bgColor,
       body: Column(
         children: [
-          // Cabecera curva verde
           _construirCabecera(),
-          
-          // Contenido desplazable (Lista de Cupones)
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 16, bottom: 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _construirSeccionRegalo(),
-                  const SizedBox(height: 24),
                   _construirSeccionDescuentos(),
                   const SizedBox(height: 16),
-                  _construirBotonMostrarMas(),
                 ],
               ),
             ),
@@ -52,15 +59,14 @@ class _PantallaCuponesState extends State<PantallaCupones> {
     );
   }
 
-  // --- 1. CABECERA CON CURVA ---
   Widget _construirCabecera() {
     return ClipPath(
       clipper: _CabeceraClipper(),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [lightGreen, primaryGreen],
+            colors: [Color(0xFF10B981), Color(0xFF059669)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -68,9 +74,9 @@ class _PantallaCuponesState extends State<PantallaCupones> {
         padding: const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 40),
         child: Column(
           children: [
-            // Fila Superior (Título)
             const Row(
               children: [
+                _BotonVolver(),
                 Expanded(
                   child: Text(
                     '¡Canjéalos en tienda y online!',
@@ -86,35 +92,6 @@ class _PantallaCuponesState extends State<PantallaCupones> {
               ],
             ),
             const SizedBox(height: 24),
-            
-            // Barra de Búsqueda
-            Container(
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: 'Busca tus cupones',
-                  hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 15),
-                  prefixIcon: const SizedBox(width: 20), // Espacio en lugar de ícono a la izquierda
-                  suffixIcon: Icon(Icons.search_rounded, color: primaryGreen),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Chips de Filtro
             SizedBox(
               height: 40,
               child: ListView.builder(
@@ -158,158 +135,27 @@ class _PantallaCuponesState extends State<PantallaCupones> {
     );
   }
 
-  // --- 2. SECCIÓN: CUPÓN DE REGALO ---
-  Widget _construirSeccionRegalo() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Cupón Exclusivo',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(Icons.star_rounded, color: Colors.amber.shade500, size: 20),
-            ],
-          ),
-          const SizedBox(height: 16),
-          
-          // Tarjeta de Regalo tipo Ticket
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 15,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: ClipPath(
-              clipper: _TicketClipper(),
-              child: Container(
-                color: Colors.white,
-                child: Row(
-                  children: [
-                    // Parte Izquierda (Diseño gráfico)
-                    Container(
-                      width: 120,
-                      height: 160,
-                      decoration: BoxDecoration(
-                        color: lightGreen.withValues(alpha: 0.1),
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(20),
-                          bottomLeft: Radius.circular(20),
-                        ),
-                      ),
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            top: -20,
-                            left: -20,
-                            child: Icon(Icons.eco_rounded, size: 80, color: primaryGreen.withValues(alpha: 0.1)),
-                          ),
-                          Positioned(
-                            bottom: -10,
-                            right: -10,
-                            child: Icon(Icons.local_offer_rounded, size: 60, color: accentColor.withValues(alpha: 0.1)),
-                          ),
-                          Center(
-                            child: Icon(Icons.card_giftcard_rounded, size: 48, color: primaryGreen),
-                          )
-                        ],
-                      ),
-                    ),
-                    
-                    // Parte Derecha (Info)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'De: Aura',
-                              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                            ),
-                            Text(
-                              'Para: Ti',
-                              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              '¡Tienes\nun regalo!',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF111827),
-                                height: 1.1,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                onPressed: () {},
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: primaryGreen,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                ),
-                                child: const Text(
-                                  'Descúbrelo',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- 3. SECCIÓN: DESCUENTOS INIGUALABLES ---
   Widget _construirSeccionDescuentos() {
-    final List<Map<String, dynamic>> cupones = [
-      {
-        'descuento': '25% dscto',
-        'descripcion': 'En Frutas y Verduras Orgánicas (Válido para Manzanas, Plátanos, Tomates, Lechuga)',
-        'tipo': 'online y tienda'
-      },
-      {
-        'descuento': '15% dscto',
-        'descripcion': 'En Lácteos y Quesos (Válido para Leche Entera, Queso Edam, Yogurt Natural, Mantequilla)',
-        'tipo': 'solo online'
-      },
-      {
-        'descuento': '30% dscto',
-        'descripcion': 'En Abarrotes seleccionados (Arroz, Fideos, Aceite, Menestras)',
-        'tipo': 'online y tienda'
-      },
-    ];
+    List<Cupon> cupones;
+    String titulo;
+    IconData icono;
+
+    switch (_filtroSeleccionado) {
+      case 'Usados':
+        cupones = _cuponService.usados;
+        titulo = 'Cupones usados';
+        icono = Icons.check_circle_outline_rounded;
+        break;
+      case 'Expirados':
+        cupones = _cuponService.expirados;
+        titulo = 'Cupones expirados';
+        icono = Icons.timer_off_rounded;
+        break;
+      default:
+        cupones = _cuponService.disponibles;
+        titulo = 'Cupones disponibles';
+        icono = Icons.local_offer_rounded;
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -318,38 +164,47 @@ class _PantallaCuponesState extends State<PantallaCupones> {
         children: [
           Row(
             children: [
-              const Text(
-                'Descuentos inigualables',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF111827),
-                ),
+              Text(
+                titulo,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF111827)),
               ),
               const SizedBox(width: 6),
-              Icon(Icons.diamond_rounded, color: Colors.blue.shade400, size: 18),
+              Icon(icono, color: primaryGreen, size: 18),
             ],
           ),
           const SizedBox(height: 16),
-          
-          // Lista de cupones
-          ...cupones.map((cupon) => _construirTarjetaCupon(cupon)),
+          if (cupones.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: Text(
+                  'No hay cupones aquí',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: const Color(0xFF6B7280)),
+                ),
+              ),
+            )
+          else
+            ...cupones.map((cupon) => _construirTarjetaCupon(cupon)),
         ],
       ),
     );
   }
 
-  // Tarjeta individual de Cupón
-  Widget _construirTarjetaCupon(Map<String, dynamic> cupon) {
+  Widget _construirTarjetaCupon(Cupon cupon) {
+    final bool activado = cupon.activado;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200, width: 1),
+        border: Border.all(
+          color: activado ? primaryGreen : Colors.grey.shade200,
+          width: activado ? 1.5 : 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
+            color: (activado ? primaryGreen : Colors.black).withValues(alpha: activado ? 0.1 : 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -359,27 +214,21 @@ class _PantallaCuponesState extends State<PantallaCupones> {
         clipper: _TicketVerticalClipper(),
         child: Stack(
           children: [
-            // Etiqueta esquinera (Cinta)
             Positioned(
               top: 15,
               left: -35,
               child: Transform.rotate(
-                angle: -0.785398, // -45 grados en radianes
+                angle: -0.785398,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 4),
-                  color: lightGreen.withValues(alpha: 0.15),
+                  color: activado ? primaryGreen.withValues(alpha: 0.15) : lightGreen.withValues(alpha: 0.15),
                   child: Text(
-                    cupon['tipo'] as String,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: primaryGreen,
-                    ),
+                    cupon.tipo,
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: primaryGreen),
                   ),
                 ),
               ),
             ),
-            
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -388,7 +237,6 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Placeholder para la imagen del producto
                       Container(
                         width: 80,
                         height: 80,
@@ -399,8 +247,6 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                         child: Icon(Icons.shopping_basket_outlined, color: Colors.grey.shade400, size: 32),
                       ),
                       const SizedBox(width: 16),
-                      
-                      // Textos del Cupón
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,11 +254,11 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: primaryGreen,
+                                color: activado ? accentColor : primaryGreen,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                cupon['descuento'] as String,
+                                cupon.descuento,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -422,7 +268,7 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              cupon['descripcion'] as String,
+                              cupon.descripcion,
                               style: const TextStyle(
                                 color: Color(0xFF374151),
                                 fontSize: 13,
@@ -435,14 +281,14 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  
-                  // Botón Activar
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () {},
+                      onPressed: activado
+                          ? () => _cuponService.desactivar(cupon.codigo)
+                          : () => _cuponService.activar(cupon.codigo),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
+                        backgroundColor: activado ? const Color(0xFFECFDF5) : Colors.white,
                         foregroundColor: primaryGreen,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -451,9 +297,18 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: const Text(
-                        'Activar cupón',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (activado) ...[
+                            const Icon(Icons.check_circle_rounded, size: 18),
+                            const SizedBox(width: 8),
+                          ],
+                          Text(
+                            activado ? 'Cupón activado' : 'Activar cupón',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -466,51 +321,38 @@ class _PantallaCuponesState extends State<PantallaCupones> {
     );
   }
 
-  // --- 4. BOTÓN MOSTRAR MÁS ---
-  Widget _construirBotonMostrarMas() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: OutlinedButton(
-        onPressed: () {},
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: Colors.grey.shade300, width: 1),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          minimumSize: const Size(double.infinity, 50),
+}
+
+// --- CLIPPERS ---
+
+class _BotonVolver extends StatelessWidget {
+  const _BotonVolver();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Container(
+        width: 36,
+        height: 36,
+        margin: const EdgeInsets.only(right: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.25),
+          shape: BoxShape.circle,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'Mostrar más cupones',
-              style: TextStyle(
-                color: Color(0xFF4B5563),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.keyboard_arrow_down_rounded, color: Colors.grey.shade600),
-          ],
-        ),
+        child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
       ),
     );
   }
 }
 
-// --- CLIPPERS (Formas personalizadas) ---
-
-// 1. Curva de la cabecera
 class _CabeceraClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     var path = Path();
     path.lineTo(0, size.height - 30);
-    
     var controlPoint = Offset(size.width / 2, size.height + 10);
     var endPoint = Offset(size.width, size.height - 30);
-    
     path.quadraticBezierTo(controlPoint.dx, controlPoint.dy, endPoint.dx, endPoint.dy);
     path.lineTo(size.width, 0);
     path.close();
@@ -521,37 +363,6 @@ class _CabeceraClipper extends CustomClipper<Path> {
   bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }
 
-// 2. Muescas horizontales (Ticket de regalo)
-class _TicketClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    path.lineTo(0, size.height);
-    path.lineTo(size.width, size.height);
-    path.lineTo(size.width, 0);
-    
-    // Muesca Izquierda
-    path.addArc(
-      Rect.fromCircle(center: Offset(0, size.height / 2), radius: 10),
-      -1.57,
-      3.14,
-    );
-    
-    // Muesca Derecha
-    path.addArc(
-      Rect.fromCircle(center: Offset(size.width, size.height / 2), radius: 10),
-      1.57,
-      3.14,
-    );
-
-    return path;
-  }
-
-  @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
-}
-
-// 3. Muescas verticales (Tickets de lista)
 class _TicketVerticalClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
@@ -559,21 +370,16 @@ class _TicketVerticalClipper extends CustomClipper<Path> {
     path.lineTo(0, size.height);
     path.lineTo(size.width, size.height);
     path.lineTo(size.width, 0);
-    
-    // Muesca Izquierda (un poco más arriba)
     path.addArc(
       Rect.fromCircle(center: const Offset(0, 80), radius: 8),
       -1.57,
       3.14,
     );
-    
-    // Muesca Derecha (alineada)
     path.addArc(
       Rect.fromCircle(center: Offset(size.width, 80), radius: 8),
       1.57,
       3.14,
     );
-
     return path;
   }
 

@@ -1,21 +1,65 @@
 import 'package:flutter/material.dart';
 import 'modelos/producto.dart';
 import 'servicios/carga_productos.dart';
+import 'servicios/carrito_service.dart';
+import 'servicios/favoritos_service.dart';
 
 class PantallaCatalogo extends StatefulWidget {
   final String categoriaInicial;
 
-  const PantallaCatalogo({super.key, this.categoriaInicial = 'Frutas y Verduras'});
+  const PantallaCatalogo({super.key, this.categoriaInicial = 'Todos'});
 
   @override
   State<PantallaCatalogo> createState() => _PantallaCatalogoState();
 }
 
 class _PantallaCatalogoState extends State<PantallaCatalogo> {
+  final CarritoService _carritoService = CarritoService();
   final Color primaryGreen = const Color(0xFF059669);
   final Color bgColor = const Color(0xFFF9FAFB);
   final Color textColor = const Color(0xFF111827);
   final Color textLightColor = const Color(0xFF6B7280);
+  final FavoritosService _favoritosService = FavoritosService();
+
+  static const Map<String, Color> _colorCategoria = {
+    'Frutas y Verduras': Color(0xFF10B981),
+    'Lácteos': Color(0xFF3B82F6),
+    'Carnes': Color(0xFFEF4444),
+    'Abarrotes': Color(0xFFF59E0B),
+    'Bebidas': Color(0xFF06B6D4),
+    'Embutidos': Color(0xFFEC4899),
+    'Higiene y Salud': Color(0xFF8B5CF6),
+    'Limpieza': Color(0xFF14B8A6),
+  };
+
+  Color _colorPara(String categoria) {
+    return _colorCategoria[categoria] ?? const Color(0xFF6B7280);
+  }
+
+  void _toggleFavorito(String nombre) {
+    final eraFavorito = _favoritosService.isFavorito(nombre);
+    _favoritosService.toggle(nombre);
+    if (!eraFavorito) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.favorite, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('Agregado a favoritos',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 1),
+          backgroundColor: const Color(0xFF064E3B),
+        ),
+      );
+    }
+    setState(() {});
+  }
 
   late String _categoriaSeleccionada;
   final TextEditingController _searchController = TextEditingController();
@@ -365,102 +409,172 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
     int columnas = MediaQuery.of(context).size.width > 600 ? 4 : 2;
 
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columnas,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.85,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 0.78,
       ),
       itemCount: productos.length,
       itemBuilder: (context, index) {
         final prod = productos[index];
-        final colorBase = Color(int.parse(prod.color.replaceFirst('#', '0xFF')));
+        final catColor = _colorPara(prod.categoria);
 
         return Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFF3F4F6), width: 1),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: prod.imagen.isNotEmpty
-                        ? Image.network(
-                            prod.imagen,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: colorBase.withValues(alpha: 0.1),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                Icons.image_outlined,
-                                size: 40,
-                                color: colorBase.withValues(alpha: 0.4),
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  prod.nombre,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    color: textColor,
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      prod.precio,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: primaryGreen,
+                    Expanded(
+                      child: Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: prod.imagen.isNotEmpty
+                              ? Image.network(
+                                  prod.imagen,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: catColor.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      size: 50,
+                                      color: catColor.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
+                    const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: primaryGreen,
-                        borderRadius: BorderRadius.circular(10),
+                        color: catColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Icon(Icons.add_rounded,
-                          color: Colors.white, size: 20),
+                      child: Text(
+                        prod.categoria,
+                        style: TextStyle(
+                          color: catColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      prod.nombre,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Color(0xFF111827),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Icons.access_time,
+                            size: 12, color: textLightColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          '10-15 MIN',
+                          style: TextStyle(
+                              fontSize: 10, color: textLightColor),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          prod.precio,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF111827),
+                          ),
+                        ),
+                        Material(
+                          color: const Color(0xFF064E3B),
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => _carritoService.agregarProducto(prod),
+                            child: const SizedBox(
+                              height: 32,
+                              width: 32,
+                              child: Icon(Icons.add,
+                                  color: Colors.white, size: 20),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _toggleFavorito(prod.nombre),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(scale: animation, child: child),
+                        child: Icon(
+                          _favoritosService.isFavorito(prod.nombre)
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          key: ValueKey(_favoritosService.isFavorito(prod.nombre)),
+                          color: Colors.pink.shade400,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
+
 
   Widget _construirMensajeVacio() {
     return Center(
