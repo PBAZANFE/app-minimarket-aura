@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Panel de Administración - Minimarket Aura</title>
+    
+    <!-- Google Material Symbols para los iconos -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    
+    <!-- Chart.js para la gráfica de ventas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'aura-green': '#00905b', /* Verde corporativo */
+                        'aura-green-light': '#e6f4ef', /* Fondo tenue para items activos */
+                        'aura-dark': '#0f172a', /* Texto oscuro principal */
+                        'aura-bg': '#f8fafc', /* Fondo de la aplicación */
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Ocultar barra de desplazamiento en el sidebar pero permitir scroll */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-aura-bg text-gray-800 flex h-screen overflow-hidden">
+
+    <!-- Menú Lateral (Sidebar) -->
+    <aside class="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex z-20">
+        <!-- Logo Area -->
+        <div class="h-16 flex items-center px-6 border-b border-gray-100">
+            <span class="material-symbols-rounded text-aura-green text-3xl mr-2">eco</span>
+            <span class="text-xl font-bold text-aura-dark tracking-tight">Aura Admin</span>
+        </div>
+
+        <!-- Links de Navegación -->
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto no-scrollbar">
+            <!-- Inicio (Activo) -->
+            <a href="#" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-aura-green-light text-aura-green font-medium transition-colors">
+                <span class="material-symbols-rounded">dashboard</span>
+                Inicio
+            </a>
+            
+            <!-- Productos -->
+            <a href="productos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">inventory_2</span>
+                Productos
+            </a>
+
+            <!-- Cupones -->
+            <a href="cupones.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_activity</span>
+                Cupones
+            </a>
+
+            <!-- Pedidos / Delivery -->
+            <a href="pedidos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_shipping</span>
+                Pedidos
+                <span id="pedidosBadge" class="ml-auto bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs font-bold hidden">0</span>
+            </a>
+
+            <!-- Usuarios -->
+            <a href="usuarios.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">group</span>
+                Usuarios
+            </a>
+        </nav>
+
+        <!-- Botón Salir -->
+        <div class="p-4 border-t border-gray-100">
+            <a href="#" id="logoutBtn" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors font-medium w-full">
+                <span class="material-symbols-rounded">logout</span>
+                Cerrar Sesión
+            </a>
+        </div>
+    </aside>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden">
+        
+        <!-- Topbar / Cabecera -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 z-10 shadow-sm">
+            <!-- Botón menú móvil (visible solo en pantallas pequeñas) -->
+            <button class="md:hidden text-gray-500 hover:text-aura-dark">
+                <span class="material-symbols-rounded text-2xl">menu</span>
+            </button>
+
+            <!-- Título de la página actual -->
+            <h2 class="text-lg font-semibold text-aura-dark hidden sm:block">Panel Principal</h2>
+
+            <!-- Perfil de usuario -->
+            <div class="flex items-center gap-4 ml-auto">
+                <button class="text-gray-400 hover:text-aura-green transition-colors relative">
+                    <span class="material-symbols-rounded">notifications</span>
+                    <span class="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-gray-200">
+                    <div class="text-right hidden sm:block">
+                        <p id="userName" class="text-sm font-bold text-aura-dark">Admin</p>
+                        <p id="userRol" class="text-xs text-gray-500">Administrador</p>
+                    </div>
+                    <div id="userAvatar" class="w-9 h-9 rounded-full bg-aura-green text-white flex items-center justify-center font-bold">
+                        A
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Área scrolleable principal -->
+        <div class="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+            
+            <div class="mb-8">
+                <h1 class="text-2xl font-bold text-aura-dark">Resumen de Ventas</h1>
+                <p class="text-gray-500 text-sm mt-1">Monitorea el rendimiento del minimarket esta semana.</p>
+            </div>
+
+            <!-- Tarjetas de métricas rápidas (Ejemplos) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <!-- Tarjeta 1 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-green-100 text-aura-green flex items-center justify-center">
+                        <span class="material-symbols-rounded">payments</span>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Ingresos de Hoy</p>
+                        <p class="text-xl font-bold text-aura-dark">S/ 1,245.50</p>
+                    </div>
+                </div>
+                <!-- Tarjeta 2 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center">
+                        <span class="material-symbols-rounded">shopping_cart</span>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Pedidos Hoy</p>
+                        <p class="text-xl font-bold text-aura-dark">42</p>
+                    </div>
+                </div>
+                <!-- Tarjeta 3 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
+                        <span class="material-symbols-rounded">group_add</span>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Nuevos Usuarios</p>
+                        <p class="text-xl font-bold text-aura-dark">+15</p>
+                    </div>
+                </div>
+                <!-- Tarjeta 4 -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
+                        <span class="material-symbols-rounded">stars</span>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Cupones Usados</p>
+                        <p class="text-xl font-bold text-aura-dark">8</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contenedor de la Gráfica -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-bold text-aura-dark">Evolución de Ventas (Últimos 7 días)</h3>
+                    <select class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-aura-green focus:border-aura-green p-2 outline-none">
+                        <option>Esta semana</option>
+                        <option>Semana pasada</option>
+                        <option>Este mes</option>
+                    </select>
+                </div>
+                <!-- Canvas para Chart.js -->
+                <div class="relative h-80 w-full">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="mt-10 text-center text-sm text-gray-400">
+                &copy; 2026 Minimarket Aura. Panel de Administración v1.0.
+            </footer>
+
+        </div>
+    </main>
+
+    <script>
+        // --- CONFIGURACIÓN FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5sj9g_42PPB-L-6hZoeGSAvH6a3mngFY",
+            authDomain: "minimarket-aura.firebaseapp.com",
+            projectId: "minimarket-aura",
+            storageBucket: "minimarket-aura.firebasestorage.app",
+            messagingSenderId: "30983630162",
+            appId: "1:30983630162:web:509c877bef40d7da6a1e8b"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- AUTH GUARD ---
+        const datosUsuario = JSON.parse(sessionStorage.getItem('adminUser'));
+        if (!datosUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        // --- LOGOUT ---
+        document.getElementById('logoutBtn').addEventListener('click', async function(e) {
+            e.preventDefault();
+            await auth.signOut();
+            sessionStorage.removeItem('adminUser');
+            window.location.href = 'login.html';
+        });
+
+        // --- DATOS DINÁMICOS DEL USUARIO ---
+        function cargarDatosUsuario() {
+            if (!datosUsuario) return;
+            const nombreCompleto = datosUsuario.nombres + ' ' + datosUsuario.apellidos;
+            const inicial = (datosUsuario.nombres || 'A').charAt(0).toUpperCase();
+            const rolLabel = {
+                'administrador': 'Administrador',
+                'cajero': 'Cajero',
+                'supervisor': 'Supervisor'
+            }[datosUsuario.rol] || datosUsuario.rol;
+
+            document.getElementById('userName').textContent = nombreCompleto.trim() || 'Usuario';
+            document.getElementById('userRol').textContent = rolLabel;
+            document.getElementById('userAvatar').textContent = inicial;
+        }
+        cargarDatosUsuario();
+
+        // --- BADGE DE PEDIDOS PENDIENTES ---
+        function iniciarBadgePedidos() {
+            db.collection('pedidos')
+                .where('estado', 'not-in', ['entregado', 'cancelado'])
+                .onSnapshot(function(snapshot) {
+                    const badge = document.getElementById('pedidosBadge');
+                    const count = snapshot.size;
+                    badge.textContent = count;
+                    if (count === 0) {
+                        badge.classList.add('hidden');
+                    } else {
+                        badge.classList.remove('hidden');
+                    }
+                }, function(error) {
+                    console.error('Error al cargar badge pedidos:', error);
+                });
+        }
+
+        // --- GRÁFICA DE VENTAS ---
+        document.addEventListener('DOMContentLoaded', function() {
+            iniciarBadgePedidos();
+
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            
+            // Datos de ejemplo en Soles peruanos
+            const ventasData = [1250.00, 1500.50, 980.00, 2100.00, 1750.20, 2800.00, 3100.50];
+            const labelsDias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+            new Chart(ctx, {
+                type: 'line', // Tipo de gráfica: Línea
+                data: {
+                    labels: labelsDias,
+                    datasets: [{
+                        label: 'Ventas (S/)',
+                        data: ventasData,
+                        borderColor: '#00905b', // Verde Aura
+                        backgroundColor: 'rgba(0, 144, 91, 0.1)', // Verde Aura con transparencia para rellenar debajo
+                        borderWidth: 3,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: '#00905b',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        fill: true, // Rellena el área debajo de la línea
+                        tension: 0.4 // Hace la línea curva (suave)
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false // Ocultamos la leyenda superior porque el título ya lo explica
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 12,
+                            titleFont: { family: 'Inter', size: 14 },
+                            bodyFont: { family: 'Inter', size: 14 },
+                            callbacks: {
+                                // Formatear el tooltip para que muestre el símbolo S/
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += 'S/ ' + context.parsed.y.toLocaleString('es-PE', { minimumFractionDigits: 2 });
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f1f5f9',
+                                drawBorder: false,
+                            },
+                            ticks: {
+                                font: { family: 'Inter' },
+                                color: '#64748b',
+                                // Formatear el eje Y con S/
+                                callback: function(value) {
+                                    return 'S/ ' + value;
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false,
+                                drawBorder: false,
+                            },
+                            ticks: {
+                                font: { family: 'Inter' },
+                                color: '#64748b',
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index',
+                    },
+                }
+            });
+        });
+    </script>
+</body>
+</html>

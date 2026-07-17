@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cupones | Panel de Administración - Minimarket Aura</title>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+    <!-- Google Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'aura-green': '#00905b',
+                        'aura-green-light': '#e6f4ef',
+                        'aura-dark': '#0f172a',
+                        'aura-bg': '#f8fafc',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .modal-enter { opacity: 0; transform: scale(0.95) translateY(10px); }
+        .modal-enter-active { opacity: 1; transform: scale(1) translateY(0); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        .ticket-divider {
+            position: relative;
+        }
+        .ticket-divider::before, .ticket-divider::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: #f8fafc;
+            border-radius: 50%;
+            right: -10px;
+            z-index: 10;
+        }
+        .ticket-divider::before { top: -10px; }
+        .ticket-divider::after { bottom: -10px; }
+    </style>
+</head>
+<body class="bg-aura-bg text-gray-800 flex h-screen overflow-hidden">
+
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex z-20 shrink-0">
+        <div class="h-16 flex items-center px-6 border-b border-gray-100">
+            <span class="material-symbols-rounded text-aura-green text-3xl mr-2">eco</span>
+            <span class="text-xl font-bold text-aura-dark tracking-tight">Aura Admin</span>
+        </div>
+
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto no-scrollbar">
+            <a href="index.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">dashboard</span>
+                Inicio
+            </a>
+            <a href="productos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">inventory_2</span>
+                Productos
+            </a>
+            <a href="cupones.html" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-aura-green-light text-aura-green font-medium transition-colors">
+                <span class="material-symbols-rounded">local_activity</span>
+                Cupones
+            </a>
+            <a href="pedidos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_shipping</span>
+                Pedidos
+            </a>
+            <a href="usuarios.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">group</span>
+                Usuarios
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-100">
+            <a href="#" id="logoutBtn" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors font-medium w-full">
+                <span class="material-symbols-rounded">logout</span>
+                Cerrar Sesión
+            </a>
+        </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden">
+
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 z-10 shadow-sm shrink-0">
+            <button class="md:hidden text-gray-500 hover:text-aura-dark">
+                <span class="material-symbols-rounded text-2xl">menu</span>
+            </button>
+            <h2 class="text-lg font-semibold text-aura-dark hidden sm:block">Gestión de Cupones</h2>
+            <div class="flex items-center gap-4 ml-auto">
+                <button class="text-gray-400 hover:text-aura-green transition-colors relative">
+                    <span class="material-symbols-rounded">notifications</span>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-gray-200">
+                    <div class="text-right hidden sm:block">
+                        <p id="userName" class="text-sm font-bold text-aura-dark">Admin</p>
+                        <p id="userRol" class="text-xs text-gray-500">Administrador</p>
+                    </div>
+                    <div id="userAvatar" class="w-9 h-9 rounded-full bg-aura-green text-white flex items-center justify-center font-bold">A</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-bold text-aura-dark">Cupones de Descuento</h1>
+                    <p class="text-gray-500 text-sm mt-1">Crea códigos promocionales para fidelizar a tus clientes.</p>
+                </div>
+                <button onclick="abrirModal('add')" class="bg-aura-dark hover:bg-black text-white px-5 py-2.5 rounded-xl font-medium shadow-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                    <span class="material-symbols-rounded text-xl">add_circle</span>
+                    Crear Cupón
+                </button>
+            </div>
+
+            <!-- Filtros -->
+            <div class="flex gap-2 mb-6 border-b border-gray-200 pb-4 overflow-x-auto no-scrollbar">
+                <button id="filterTodos" onclick="aplicarFiltro('todos')" class="px-4 py-2 rounded-lg bg-white border border-gray-200 shadow-sm text-sm font-semibold text-aura-dark whitespace-nowrap transition-colors">Todos los cupones</button>
+                <button id="filterActivos" onclick="aplicarFiltro('activos')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-aura-dark whitespace-nowrap transition-colors">Activos</button>
+                <button id="filterInactivos" onclick="aplicarFiltro('inactivos')" class="px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-aura-dark whitespace-nowrap transition-colors">Inactivos</button>
+            </div>
+
+            <!-- Grid de Cupones -->
+            <div id="cuponesGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <div class="col-span-full text-center text-gray-400 py-12">
+                    <span class="material-symbols-rounded text-4xl mb-2 block">local_activity</span>
+                    <p class="font-medium">Cargando cupones...</p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between mt-6">
+                <p id="cuponCount" class="text-sm text-gray-500">0 cupones</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== MODAL OVERLAY ==================== -->
+    <div id="modalOverlay" class="fixed inset-0 bg-gray-900/50 z-40 hidden backdrop-blur-sm transition-opacity" onclick="cerrarModal()"></div>
+
+    <!-- ==================== MODAL FORMULARIO ==================== -->
+    <div id="couponModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col pointer-events-auto transform transition-all modal-enter" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-6 border-b border-gray-100">
+                <h3 id="modalTitle" class="text-xl font-bold text-aura-dark">Crear Nuevo Cupón</h3>
+                <button onclick="cerrarModal()" class="text-gray-400 hover:text-gray-700 bg-gray-50 hover:bg-gray-100 p-2 rounded-full transition-colors">
+                    <span class="material-symbols-rounded text-xl block">close</span>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-6">
+                <form id="couponForm" class="space-y-5" onsubmit="return false;">
+
+                    <!-- Código -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Código Promocional *</label>
+                        <div class="relative">
+                            <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400">tag</span>
+                            <input type="text" id="cuponCodigo" required class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono font-bold text-aura-dark focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none uppercase" placeholder="EJ: VERANO26" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')">
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">El código que ingresarán los clientes. Solo letras y números.</p>
+                    </div>
+
+                    <!-- Título -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+                        <input type="text" id="cuponTitulo" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="Ej. Descuento de Verano">
+                    </div>
+
+                    <!-- Descripción -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                        <textarea id="cuponDescripcion" rows="2" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none resize-none" placeholder="Ej. Descuento aplicable a todo el catálogo."></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Tipo -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tipo *</label>
+                            <select id="cuponTipo" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" onchange="ajustarValorSegunTipo()">
+                                <option value="porcentaje">Porcentaje (%)</option>
+                                <option value="monto_fijo">Monto Fijo (S/)</option>
+                                <option value="envio_gratis">Envío Gratis</option>
+                                <option value="dos_por_uno">2x1</option>
+                                <option value="producto_gratis">Producto Gratis</option>
+                                <option value="regalo">Regalo</option>
+                            </select>
+                        </div>
+
+                        <!-- Valor -->
+                        <div id="valorContainer">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Valor *</label>
+                            <div class="relative">
+                                <span id="valorPrefix" class="absolute left-3 top-2.5 text-gray-500 font-medium hidden">S/</span>
+                                <input type="number" id="cuponValor" required step="0.01" min="0" class="w-full pl-4 pr-8 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="10">
+                                <span id="valorSuffix" class="absolute right-3 top-2.5 text-gray-500 font-medium">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fechas -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha Inicio</label>
+                            <input type="date" id="cuponFechaInicio" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none">
+                            <p class="text-xs text-gray-400 mt-1">Vacío = sin límite de inicio</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha Fin</label>
+                            <input type="date" id="cuponFechaFin" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none">
+                            <p class="text-xs text-gray-400 mt-1">Vacío = sin fecha de vencimiento</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Límite de usos -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Uso Máximo</label>
+                            <input type="number" id="cuponUsoMaximo" min="1" value="1" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="1">
+                            <p class="text-xs text-gray-400 mt-1">Veces que un cliente puede usarlo</p>
+                        </div>
+
+                        <!-- Imagen URL -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">URL de Imagen</label>
+                            <input type="url" id="cuponImagen" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="https://...">
+                            <p class="text-xs text-gray-400 mt-1">Opcional. Imagen del cupón.</p>
+                        </div>
+                    </div>
+
+                    <!-- Activo -->
+                    <label class="flex items-center gap-3 cursor-pointer bg-gray-50 p-3 rounded-xl border border-gray-200">
+                        <div class="relative">
+                            <input type="checkbox" id="cuponActivo" checked class="sr-only peer">
+                            <div class="w-10 h-5 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-aura-green"></div>
+                        </div>
+                        <span class="text-sm font-medium text-gray-700">Activar cupón inmediatamente</span>
+                    </label>
+                </form>
+            </div>
+
+            <div class="p-6 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-end gap-3">
+                <button onclick="cerrarModal()" class="px-5 py-2.5 rounded-xl font-medium text-gray-600 hover:bg-gray-200 transition-colors">
+                    Cancelar
+                </button>
+                <button onclick="guardarCupon()" id="btnGuardar" class="px-5 py-2.5 rounded-xl font-medium text-white bg-aura-dark hover:bg-black transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span class="material-symbols-rounded text-lg">save</span>
+                    <span id="btnGuardarText">Guardar Cupón</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- CONFIGURACIÓN FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5sj9g_42PPB-L-6hZoeGSAvH6a3mngFY",
+            authDomain: "minimarket-aura.firebaseapp.com",
+            projectId: "minimarket-aura",
+            storageBucket: "minimarket-aura.firebasestorage.app",
+            messagingSenderId: "30983630162",
+            appId: "1:30983630162:web:509c877bef40d7da6a1e8b"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- AUTH GUARD ---
+        const datosUsuario = JSON.parse(sessionStorage.getItem('adminUser'));
+        if (!datosUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        // --- LOGOUT ---
+        document.getElementById('logoutBtn').addEventListener('click', async function(e) {
+            e.preventDefault();
+            await auth.signOut();
+            sessionStorage.removeItem('adminUser');
+            window.location.href = 'login.html';
+        });
+
+        // --- DATOS DINÁMICOS DEL USUARIO ---
+        (function cargarDatosUsuario() {
+            if (!datosUsuario) return;
+            const nombreCompleto = datosUsuario.nombres + ' ' + datosUsuario.apellidos;
+            const inicial = (datosUsuario.nombres || 'A').charAt(0).toUpperCase();
+            const rolLabel = {
+                'administrador': 'Administrador',
+                'cajero': 'Cajero',
+                'supervisor': 'Supervisor'
+            }[datosUsuario.rol] || datosUsuario.rol;
+
+            document.getElementById('userName').textContent = nombreCompleto.trim() || 'Usuario';
+            document.getElementById('userRol').textContent = rolLabel;
+            document.getElementById('userAvatar').textContent = inicial;
+        })();
+
+        // --- ESTADO GLOBAL ---
+        let cuponesCache = [];      // [{ id: codigo, data: {...} }]
+        let cuponEditandoId = null;
+        let filtroActual = 'todos';
+
+        // --- ESTILOS POR TIPO DE CUPÓN ---
+        function estilosPorTipo(tipo, valor) {
+            const estilos = {
+                'porcentaje':       { bg: 'bg-aura-green', icon: 'loyalty', value: Number(valor).toFixed(0) + '%', label: 'DSCTO' },
+                'monto_fijo':       { bg: 'bg-blue-600', icon: 'sell', value: 'S/ ' + Number(valor).toFixed(2), label: 'OFF' },
+                'envio_gratis':     { bg: 'bg-cyan-600', icon: 'local_shipping', value: 'GRATIS', label: 'ENVÍO' },
+                'dos_por_uno':      { bg: 'bg-purple-600', icon: 'style', value: '2x1', label: 'PROMO' },
+                'producto_gratis':  { bg: 'bg-orange-600', icon: 'redeem', value: 'GRATIS', label: 'PROD.' },
+                'regalo':           { bg: 'bg-pink-600', icon: 'featured_seasonal_and_gifts', value: 'REGALO', label: 'GIFT' }
+            };
+            return estilos[tipo] || estilos['porcentaje'];
+        }
+
+        function nombreTipo(tipo) {
+            const nombres = {
+                'porcentaje': 'Porcentaje',
+                'monto_fijo': 'Monto Fijo',
+                'envio_gratis': 'Envío Gratis',
+                'dos_por_uno': '2x1',
+                'producto_gratis': 'Producto Gratis',
+                'regalo': 'Regalo'
+            };
+            return nombres[tipo] || tipo;
+        }
+
+        // --- TOAST ---
+        function mostrarToast(mensaje, tipo) {
+            const icono = tipo === 'success' ? 'check_circle' : tipo === 'error' ? 'error' : 'info';
+            const colorIcono = tipo === 'success' ? 'text-green-400' : tipo === 'error' ? 'text-red-400' : 'text-blue-400';
+            const toast = document.createElement('div');
+            toast.className = 'bg-gray-800 text-white px-6 py-3 rounded-xl shadow-2xl transform transition-all duration-300 translate-y-10 opacity-0 flex items-center gap-3';
+            toast.innerHTML = `
+                <span class="material-symbols-rounded ${colorIcono}">${icono}</span>
+                <span class="font-medium text-sm">${mensaje}</span>
+            `;
+            document.getElementById('toastContainer').appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- ESCUCHAR CUPONES EN TIEMPO REAL ---
+        function escucharCupones() {
+            db.collection('cupones-globales').onSnapshot(function(snapshot) {
+                cuponesCache = [];
+                snapshot.forEach(function(doc) {
+                    cuponesCache.push({ id: doc.id, data: doc.data() });
+                });
+                renderizarCupones();
+            }, function(error) {
+                console.error('Error al escuchar cupones:', error);
+            });
+        }
+
+        // --- APLICAR FILTRO ---
+        function aplicarFiltro(filtro) {
+            filtroActual = filtro;
+            document.getElementById('filterTodos').className = filtro === 'todos'
+                ? 'px-4 py-2 rounded-lg bg-white border border-gray-200 shadow-sm text-sm font-semibold text-aura-dark whitespace-nowrap transition-colors'
+                : 'px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-aura-dark whitespace-nowrap transition-colors';
+            document.getElementById('filterActivos').className = filtro === 'activos'
+                ? 'px-4 py-2 rounded-lg bg-white border border-gray-200 shadow-sm text-sm font-semibold text-aura-dark whitespace-nowrap transition-colors'
+                : 'px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-aura-dark whitespace-nowrap transition-colors';
+            document.getElementById('filterInactivos').className = filtro === 'inactivos'
+                ? 'px-4 py-2 rounded-lg bg-white border border-gray-200 shadow-sm text-sm font-semibold text-aura-dark whitespace-nowrap transition-colors'
+                : 'px-4 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-aura-dark whitespace-nowrap transition-colors';
+            renderizarCupones();
+        }
+
+        // --- RENDERIZAR CUPONES ---
+        function renderizarCupones() {
+            var grid = document.getElementById('cuponesGrid');
+
+            var filtrados = cuponesCache.filter(function(c) {
+                var activo = c.data.activo === true;
+                if (filtroActual === 'activos') return activo;
+                if (filtroActual === 'inactivos') return !activo;
+                return true;
+            });
+
+            document.getElementById('cuponCount').textContent = filtrados.length + ' cupón' + (filtrados.length !== 1 ? 'es' : '');
+
+            if (filtrados.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-400 py-12">' +
+                    '<span class="material-symbols-rounded text-4xl mb-2 block">local_activity</span>' +
+                    '<p class="font-medium">No se encontraron cupones</p></div>';
+                return;
+            }
+
+            grid.innerHTML = filtrados.map(function(c) {
+                var activo = c.data.activo === true;
+                var tipo = c.data.tipo || 'porcentaje';
+                var valor = c.data.valor || 0;
+                var estilos = estilosPorTipo(tipo, valor);
+                var descripcion = c.data.descripcion || '';
+                var fechaFin = c.data.fechaFin ? c.data.fechaFin.toDate() : null;
+                var fechaInicio = c.data.fechaInicio ? c.data.fechaInicio.toDate() : null;
+                var usoMaximo = c.data.usoMaximo || 1;
+                var imagen = c.data.imagen || '';
+                var titulo = c.data.titulo || c.id;
+
+                // Fecha de vencimiento
+                var fechaTexto = 'Ilimitado';
+                var fechaClase = 'text-gray-700';
+                if (fechaFin) {
+                    var ahora = new Date();
+                    if (fechaFin < ahora) {
+                        fechaTexto = 'Venció: ' + fechaFin.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+                        fechaClase = 'text-red-500';
+                    } else {
+                        fechaTexto = 'Vence: ' + fechaFin.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+                        fechaClase = 'text-gray-700';
+                    }
+                }
+                if (fechaInicio && fechaInicio > new Date()) {
+                    fechaTexto = 'Inicia: ' + fechaInicio.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+                    fechaClase = 'text-blue-600';
+                }
+
+                // Estado del cupón considerando fechas
+                var vencido = fechaFin && fechaFin < new Date();
+                var noIniciado = fechaInicio && fechaInicio > new Date();
+                var efectivamenteActivo = activo && !vencido && !noIniciado;
+
+                var wrapperClase = efectivamenteActivo
+                    ? 'bg-white rounded-2xl border border-gray-200 overflow-hidden flex flex-col sm:flex-row shadow-sm hover:shadow-md transition-shadow group relative'
+                    : 'bg-gray-50 rounded-2xl border border-gray-200 overflow-hidden flex flex-col sm:flex-row shadow-sm transition-shadow group relative opacity-75';
+
+                var badgeHtml = '';
+                if (!activo) {
+                    badgeHtml = '<span class="px-2.5 py-1 bg-gray-200 text-gray-600 text-xs font-bold rounded-full flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span> Inactivo</span>';
+                } else if (vencido) {
+                    badgeHtml = '<span class="px-2.5 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Vencido</span>';
+                } else if (noIniciado) {
+                    badgeHtml = '<span class="px-2.5 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Programado</span>';
+                } else {
+                    badgeHtml = '<span class="px-2.5 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Activo</span>';
+                }
+
+                var tipoBadge = '<span class="text-xs bg-gray-50 border border-gray-100 text-gray-500 px-2 py-1 rounded flex items-center gap-1"><span class="material-symbols-rounded text-[14px]">' + estilos.icon + '</span> ' + nombreTipo(tipo) + '</span>';
+                var usosBadge = '<span class="text-xs bg-gray-50 border border-gray-100 text-gray-500 px-2 py-1 rounded flex items-center gap-1"><span class="material-symbols-rounded text-[14px]">repeat</span> ' + usoMaximo + ' uso' + (usoMaximo !== 1 ? 's' : '') + '</span>';
+
+                var accionesHtml = '';
+                if (!activo || vencido) {
+                    accionesHtml += '<button onclick="alternarEstado(\'' + c.id + '\')" class="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Reactivar"><span class="material-symbols-rounded text-[20px]">refresh</span></button>';
+                } else {
+                    accionesHtml += '<button onclick="alternarEstado(\'' + c.id + '\')" class="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors" title="Desactivar"><span class="material-symbols-rounded text-[20px]">power_settings_new</span></button>';
+                }
+                accionesHtml += '<button onclick="copiarCodigo(\'' + c.id + '\')" class="p-2 text-gray-400 hover:text-aura-dark hover:bg-gray-100 rounded-lg transition-colors" title="Copiar Código"><span class="material-symbols-rounded text-[20px]">content_copy</span></button>';
+                accionesHtml += '<button onclick="editarCupon(\'' + c.id + '\')" class="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Editar"><span class="material-symbols-rounded text-[20px]">edit</span></button>';
+                accionesHtml += '<button onclick="eliminarCupon(\'' + c.id + '\', \'' + (titulo || '').replace(/'/g, "\\'") + '\')" class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar"><span class="material-symbols-rounded text-[20px]">delete</span></button>';
+
+                return '<div class="' + wrapperClase + '">' +
+                    '<div class="ticket-divider ' + estilos.bg + ' text-white sm:w-36 flex flex-col items-center justify-center border-b-2 sm:border-b-0 sm:border-r-2 border-dashed border-white/40 p-6 shrink-0 relative">' +
+                        '<span class="material-symbols-rounded text-white/50 mb-1">' + estilos.icon + '</span>' +
+                        '<span class="text-4xl font-black tracking-tighter">' + estilos.value + '</span>' +
+                        '<span class="text-xs font-semibold uppercase tracking-widest mt-1 opacity-90">' + estilos.label + '</span>' +
+                    '</div>' +
+                    '<div class="p-5 flex-1 flex flex-col justify-between">' +
+                        '<div>' +
+                            '<div class="flex justify-between items-start mb-2">' +
+                                '<h3 class="text-lg font-bold text-aura-dark font-mono bg-gray-100 border border-gray-200 px-3 py-1 rounded-lg tracking-wider">' + c.id + '</h3>' +
+                                badgeHtml +
+                            '</div>' +
+                            '<p class="text-sm font-semibold text-aura-dark">' + titulo + '</p>' +
+                            (descripcion ? '<p class="text-sm text-gray-500 mt-0.5">' + descripcion + '</p>' : '') +
+                            '<div class="mt-3 flex flex-wrap gap-2">' +
+                                tipoBadge +
+                                usosBadge +
+                                (imagen ? '<span class="text-xs bg-gray-50 border border-gray-100 text-gray-500 px-2 py-1 rounded flex items-center gap-1"><span class="material-symbols-rounded text-[14px]">image</span> Imagen</span>' : '') +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="mt-5 flex justify-between items-center border-t border-gray-100 pt-4">' +
+                            '<div class="flex flex-col">' +
+                                '<span class="text-xs text-gray-400 font-medium">' + (vencido ? 'Venció' : 'Vence') + ':</span>' +
+                                '<span class="text-sm ' + fechaClase + ' font-semibold">' + fechaTexto + '</span>' +
+                            '</div>' +
+                            '<div class="flex gap-2">' +
+                                accionesHtml +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        // --- COPIAR CÓDIGO ---
+        function copiarCodigo(codigo) {
+            var el = document.createElement('textarea');
+            el.value = codigo;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            mostrarToast('Código ' + codigo + ' copiado al portapapeles.', 'success');
+        }
+
+        // --- ALTERNAR ESTADO ---
+        async function alternarEstado(id) {
+            var cupon = cuponesCache.find(function(c) { return c.id === id; });
+            if (!cupon) return;
+            var nuevoEstado = !(cupon.data.activo === true);
+            try {
+                await db.collection('cupones-globales').doc(id).update({ activo: nuevoEstado });
+                mostrarToast(nuevoEstado ? 'Cupón activado.' : 'Cupón desactivado.', 'success');
+            } catch (error) {
+                console.error('Error al alternar estado:', error);
+                mostrarToast('Error al actualizar.', 'error');
+            }
+        }
+
+        // --- MODAL ---
+        function abrirModal(modo) {
+            document.getElementById('couponForm').reset();
+            cuponEditandoId = null;
+            document.getElementById('cuponActivo').checked = true;
+            document.getElementById('cuponTipo').value = 'porcentaje';
+            document.getElementById('cuponCodigo').disabled = false;
+            document.getElementById('cuponCodigo').style.backgroundColor = '';
+            ajustarValorSegunTipo();
+
+            document.getElementById('modalTitle').textContent = modo === 'edit' ? 'Editar Cupón' : 'Crear Nuevo Cupón';
+
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            var modal = document.getElementById('couponModal');
+            modal.classList.remove('hidden');
+            var content = modal.querySelector('div');
+            setTimeout(function() {
+                content.classList.add('modal-enter-active');
+                content.classList.remove('modal-enter');
+            }, 10);
+        }
+
+        function cerrarModal() {
+            var content = document.getElementById('couponModal').querySelector('div');
+            content.classList.remove('modal-enter-active');
+            content.classList.add('modal-enter');
+            setTimeout(function() {
+                document.getElementById('modalOverlay').classList.add('hidden');
+                document.getElementById('couponModal').classList.add('hidden');
+            }, 200);
+            cuponEditandoId = null;
+        }
+
+        function editarCupon(id) {
+            var cupon = cuponesCache.find(function(c) { return c.id === id; });
+            if (!cupon) return;
+            abrirModal('edit');
+            cuponEditandoId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Cupón';
+
+            var codigoInput = document.getElementById('cuponCodigo');
+            codigoInput.value = id;
+            codigoInput.disabled = true;
+            codigoInput.style.backgroundColor = '#e5e7eb';
+
+            document.getElementById('cuponTitulo').value = cupon.data.titulo || '';
+            document.getElementById('cuponDescripcion').value = cupon.data.descripcion || '';
+            document.getElementById('cuponTipo').value = cupon.data.tipo || 'porcentaje';
+            document.getElementById('cuponValor').value = cupon.data.valor || 0;
+            document.getElementById('cuponUsoMaximo').value = cupon.data.usoMaximo || 1;
+            document.getElementById('cuponImagen').value = cupon.data.imagen || '';
+            document.getElementById('cuponActivo').checked = cupon.data.activo === true;
+
+            if (cupon.data.fechaInicio) {
+                var fi = cupon.data.fechaInicio.toDate();
+                document.getElementById('cuponFechaInicio').value = fi.toISOString().split('T')[0];
+            } else {
+                document.getElementById('cuponFechaInicio').value = '';
+            }
+            if (cupon.data.fechaFin) {
+                var ff = cupon.data.fechaFin.toDate();
+                document.getElementById('cuponFechaFin').value = ff.toISOString().split('T')[0];
+            } else {
+                document.getElementById('cuponFechaFin').value = '';
+            }
+
+            ajustarValorSegunTipo();
+        }
+
+        function ajustarValorSegunTipo() {
+            var tipo = document.getElementById('cuponTipo').value;
+            var prefix = document.getElementById('valorPrefix');
+            var suffix = document.getElementById('valorSuffix');
+            var container = document.getElementById('valorContainer');
+            var input = document.getElementById('cuponValor');
+
+            var tiposSinValor = ['envio_gratis', 'dos_por_uno', 'regalo'];
+
+            if (tiposSinValor.indexOf(tipo) !== -1) {
+                container.style.opacity = '0.4';
+                container.style.pointerEvents = 'none';
+                input.value = tipo === 'dos_por_uno' ? '2' : '0';
+                input.required = false;
+                prefix.classList.add('hidden');
+                suffix.classList.add('hidden');
+            } else {
+                container.style.opacity = '1';
+                container.style.pointerEvents = 'auto';
+                input.required = true;
+
+                if (tipo === 'porcentaje') {
+                    prefix.classList.add('hidden');
+                    suffix.classList.remove('hidden');
+                    suffix.textContent = '%';
+                } else if (tipo === 'monto_fijo') {
+                    prefix.classList.remove('hidden');
+                    suffix.classList.add('hidden');
+                    prefix.textContent = 'S/';
+                } else if (tipo === 'producto_gratis') {
+                    prefix.classList.remove('hidden');
+                    prefix.textContent = 'S/';
+                    suffix.classList.add('hidden');
+                }
+            }
+        }
+
+        async function guardarCupon() {
+            var form = document.getElementById('couponForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            var btn = document.getElementById('btnGuardar');
+            var btnText = document.getElementById('btnGuardarText');
+            var originalText = btnText.textContent;
+            btn.disabled = true;
+
+            var codigo = document.getElementById('cuponCodigo').value.trim().toUpperCase();
+            var titulo = document.getElementById('cuponTitulo').value.trim();
+            var descripcion = document.getElementById('cuponDescripcion').value.trim();
+            var tipo = document.getElementById('cuponTipo').value;
+            var valor = parseFloat(document.getElementById('cuponValor').value) || 0;
+            var usoMaximo = parseInt(document.getElementById('cuponUsoMaximo').value) || 1;
+            var imagen = document.getElementById('cuponImagen').value.trim();
+            var activo = document.getElementById('cuponActivo').checked;
+            var fechaInicioStr = document.getElementById('cuponFechaInicio').value;
+            var fechaFinStr = document.getElementById('cuponFechaFin').value;
+
+            if (!codigo) {
+                mostrarToast('El código es obligatorio.', 'error');
+                btn.disabled = false;
+                btnText.textContent = originalText;
+                return;
+            }
+
+            try {
+                btnText.textContent = 'Guardando...';
+
+                var datos = {
+                    titulo: titulo,
+                    descripcion: descripcion,
+                    tipo: tipo,
+                    valor: valor,
+                    activo: activo,
+                    usoMaximo: usoMaximo,
+                    imagen: imagen
+                };
+
+                if (fechaInicioStr) {
+                    datos.fechaInicio = firebase.firestore.Timestamp.fromDate(new Date(fechaInicioStr + 'T00:00:00'));
+                } else {
+                    datos.fechaInicio = firebase.firestore.FieldValue.delete();
+                }
+
+                if (fechaFinStr) {
+                    datos.fechaFin = firebase.firestore.Timestamp.fromDate(new Date(fechaFinStr + 'T23:59:59'));
+                } else {
+                    datos.fechaFin = firebase.firestore.FieldValue.delete();
+                }
+
+                if (cuponEditandoId) {
+                    // Editando: si cambió el código, crear nuevo doc y eliminar viejo
+                    if (cuponEditandoId !== codigo) {
+                        // Verificar que el nuevo código no exista
+                        var existeSnap = await db.collection('cupones-globales').doc(codigo).get();
+                        if (existeSnap.exists) {
+                            mostrarToast('Ya existe un cupón con el código ' + codigo + '.', 'error');
+                            btn.disabled = false;
+                            btnText.textContent = originalText;
+                            return;
+                        }
+                        await db.collection('cupones-globales').doc(cuponEditandoId).delete();
+                        await db.collection('cupones-globales').doc(codigo).set(datos);
+                    } else {
+                        await db.collection('cupones-globales').doc(cuponEditandoId).update(datos);
+                    }
+                    mostrarToast('Cupón actualizado exitosamente.', 'success');
+                } else {
+                    // Creando: verificar que no exista
+                    var existeSnap = await db.collection('cupones-globales').doc(codigo).get();
+                    if (existeSnap.exists) {
+                        mostrarToast('Ya existe un cupón con el código ' + codigo + '.', 'error');
+                        btn.disabled = false;
+                        btnText.textContent = originalText;
+                        return;
+                    }
+                    await db.collection('cupones-globales').doc(codigo).set(datos);
+                    mostrarToast('Cupón creado exitosamente.', 'success');
+                }
+                cerrarModal();
+            } catch (error) {
+                console.error('Error al guardar cupón:', error);
+                mostrarToast('Error al guardar: ' + error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = originalText;
+            }
+        }
+
+        async function eliminarCupon(id, titulo) {
+            var confirmBox = crearConfirmacion(
+                '¿Eliminar cupón?',
+                'El cupón "' + (titulo || id) + '" se eliminará permanentemente. Los clientes que lo tengan asignado ya no podrán usarlo.',
+                async function() {
+                    try {
+                        await db.collection('cupones-globales').doc(id).delete();
+                        mostrarToast('Cupón eliminado.', 'success');
+                    } catch (error) {
+                        console.error('Error al eliminar cupón:', error);
+                        mostrarToast('Error al eliminar.', 'error');
+                    }
+                    confirmBox.remove();
+                }
+            );
+            document.body.appendChild(confirmBox);
+        }
+
+        // --- CONFIRMACIÓN GENÉRICA ---
+        function crearConfirmacion(titulo, mensaje, onConfirmar) {
+            var box = document.createElement('div');
+            box.className = 'fixed inset-0 bg-gray-900/50 z-[60] flex items-center justify-center backdrop-blur-sm p-4';
+            box.innerHTML = ''
+                + '<div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl transform transition-all text-center">'
+                    + '<div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">'
+                        + '<span class="material-symbols-rounded text-3xl">warning</span>'
+                    + '</div>'
+                    + '<h3 class="text-lg font-bold text-gray-900 mb-2">' + titulo + '</h3>'
+                    + '<p class="text-sm text-gray-500 mb-6">' + mensaje + '</p>'
+                    + '<div class="flex gap-3 justify-center">'
+                        + '<button id="cancelBtn" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors w-full">Cancelar</button>'
+                        + '<button id="confirmBtn" class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors w-full shadow-sm">Sí, eliminar</button>'
+                    + '</div>'
+                + '</div>';
+
+            setTimeout(function() {
+                box.querySelector('#cancelBtn').addEventListener('click', function() { box.remove(); });
+                box.querySelector('#confirmBtn').addEventListener('click', onConfirmar);
+            }, 10);
+
+            return box;
+        }
+
+        // --- INICIAR ---
+        escucharCupones();
+    </script>
+</body>
+</html>

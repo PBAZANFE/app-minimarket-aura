@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Productos | Panel de Administración - Minimarket Aura</title>
+
+    <!-- Google Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'aura-green': '#00905b',
+                        'aura-green-light': '#e6f4ef',
+                        'aura-dark': '#0f172a',
+                        'aura-bg': '#f8fafc',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .modal-enter { opacity: 0; transform: scale(0.95); }
+        .modal-enter-active { opacity: 1; transform: scale(1); transition: all 0.2s ease-out; }
+    </style>
+</head>
+<body class="bg-aura-bg text-gray-800 flex h-screen overflow-hidden">
+
+    <!-- Menú Lateral (Sidebar) -->
+    <aside class="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex z-20 shrink-0">
+        <div class="h-16 flex items-center px-6 border-b border-gray-100">
+            <span class="material-symbols-rounded text-aura-green text-3xl mr-2">eco</span>
+            <span class="text-xl font-bold text-aura-dark tracking-tight">Aura Admin</span>
+        </div>
+
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto no-scrollbar">
+            <a href="index.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">dashboard</span>
+                Inicio
+            </a>
+
+            <a href="productos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-aura-green-light text-aura-green font-medium transition-colors">
+                <span class="material-symbols-rounded">inventory_2</span>
+                Productos
+            </a>
+
+            <a href="cupones.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_activity</span>
+                Cupones
+            </a>
+
+            <a href="pedidos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_shipping</span>
+                Pedidos
+                <span class="ml-auto bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs font-bold">5</span>
+            </a>
+
+            <a href="usuarios.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">group</span>
+                Usuarios
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-100">
+            <a href="#" id="logoutBtn" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors font-medium w-full">
+                <span class="material-symbols-rounded">logout</span>
+                Cerrar Sesión
+            </a>
+        </div>
+    </aside>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden">
+
+        <!-- Topbar -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 z-10 shadow-sm shrink-0">
+            <button class="md:hidden text-gray-500 hover:text-aura-dark">
+                <span class="material-symbols-rounded text-2xl">menu</span>
+            </button>
+            <h2 class="text-lg font-semibold text-aura-dark hidden sm:block">Gestión de Productos</h2>
+            <div class="flex items-center gap-4 ml-auto">
+                <button class="text-gray-400 hover:text-aura-green transition-colors relative">
+                    <span class="material-symbols-rounded">notifications</span>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-gray-200">
+                    <div class="text-right hidden sm:block">
+                        <p id="userName" class="text-sm font-bold text-aura-dark">Admin</p>
+                        <p id="userRol" class="text-xs text-gray-500">Administrador</p>
+                    </div>
+                    <div id="userAvatar" class="w-9 h-9 rounded-full bg-aura-green text-white flex items-center justify-center font-bold">A</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Área principal scrolleable -->
+        <div class="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-bold text-aura-dark">Catálogo</h1>
+                    <p class="text-gray-500 text-sm mt-1">Administra los productos de tu minimarket.</p>
+                </div>
+                <div class="flex gap-3 w-full sm:w-auto">
+                    <button onclick="openCategoryModal()" class="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 px-5 py-2.5 rounded-xl font-medium transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <span class="material-symbols-rounded text-xl">category</span>
+                        Categorías
+                    </button>
+                    <button onclick="openProductModal('add')" class="bg-aura-green hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-medium shadow-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <span class="material-symbols-rounded text-xl">add</span>
+                        Nuevo Producto
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filtros y Búsqueda -->
+            <div class="bg-white p-4 rounded-t-2xl border border-gray-200 border-b-0 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                <div class="relative w-full sm:w-96">
+                    <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400">search</span>
+                    <input type="text" id="searchInput" placeholder="Buscar producto por nombre..." oninput="filtrarProductos()" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green transition-all">
+                </div>
+                <div class="flex gap-3 w-full sm:w-auto">
+                    <select id="filterCategory" onchange="filtrarProductos()" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-xl focus:ring-aura-green focus:border-aura-green p-2.5 outline-none w-full sm:w-auto">
+                        <option value="">Todas las categorías</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabla de Productos -->
+            <div class="bg-white border border-gray-200 rounded-b-2xl shadow-sm overflow-hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[800px]">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                            <th class="px-6 py-4 font-medium">Producto</th>
+                            <th class="px-6 py-4 font-medium">Categoría</th>
+                            <th class="px-6 py-4 font-medium">Precio</th>
+                            <th class="px-6 py-4 font-medium">Stock</th>
+                            <th class="px-6 py-4 font-medium">Estado</th>
+                            <th class="px-6 py-4 font-medium text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productTableBody" class="text-sm divide-y divide-gray-100">
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center text-gray-400">
+                                <span class="material-symbols-rounded text-4xl mb-2 block">inventory_2</span>
+                                <p class="font-medium">Cargando productos...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Contador -->
+            <div class="flex items-center justify-between mt-6">
+                <p id="productCount" class="text-sm text-gray-500">0 productos</p>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ==================== MODAL DE CATEGORÍAS ==================== -->
+    <div id="catOverlay" class="fixed inset-0 bg-gray-900/50 z-40 hidden backdrop-blur-sm transition-opacity" onclick="closeCategoryModal()"></div>
+
+    <div id="categoryModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col pointer-events-auto transform transition-all modal-enter" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-6 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-aura-dark">Gestionar Categorías</h3>
+                <button onclick="closeCategoryModal()" class="text-gray-400 hover:text-gray-700 bg-gray-50 hover:bg-gray-100 p-2 rounded-full transition-colors">
+                    <span class="material-symbols-rounded text-xl block">close</span>
+                </button>
+            </div>
+
+            <!-- Formulario para agregar categoría -->
+            <div class="p-6 border-b border-gray-100">
+                <form id="categoryForm" class="flex flex-col sm:flex-row gap-3" onsubmit="return false;">
+                    <input type="text" id="catNombre" required placeholder="Nombre de la categoría" class="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none">
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="catColor" value="#00905b" class="w-10 h-10 rounded-lg border border-gray-200 cursor-pointer bg-gray-50 p-0.5">
+                    </div>
+                    <button type="button" onclick="guardarCategoria()" class="bg-aura-green hover:bg-green-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm transition-colors flex items-center gap-1 whitespace-nowrap">
+                        <span class="material-symbols-rounded text-lg">add</span> Agregar
+                    </button>
+                </form>
+            </div>
+
+            <!-- Lista de categorías -->
+            <div class="p-6 overflow-y-auto flex-1">
+                <h4 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Categorías existentes</h4>
+                <div id="categoryList" class="space-y-2">
+                    <p class="text-sm text-gray-400 text-center py-4">Cargando...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL DE PRODUCTO ==================== -->
+    <div id="prodOverlay" class="fixed inset-0 bg-gray-900/50 z-40 hidden backdrop-blur-sm transition-opacity" onclick="closeProductModal()"></div>
+
+    <div id="productModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col pointer-events-auto transform transition-all modal-enter" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-6 border-b border-gray-100">
+                <h3 id="modalTitle" class="text-xl font-bold text-aura-dark">Nuevo Producto</h3>
+                <button onclick="closeProductModal()" class="text-gray-400 hover:text-gray-700 bg-gray-50 hover:bg-gray-100 p-2 rounded-full transition-colors">
+                    <span class="material-symbols-rounded text-xl block">close</span>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto">
+                <form id="productForm" class="space-y-5" onsubmit="return false;">
+                    <!-- Imagen del producto -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Imagen del producto *</label>
+                        <div class="flex items-center gap-3">
+                            <div id="imgPreviewContainer" class="w-24 h-24 rounded-xl bg-gray-100 border-2 border-dashed border-gray-200 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                                <span id="imgPlaceholder" class="material-symbols-rounded text-gray-300 text-3xl">image</span>
+                                <img id="imgPreview" src="" alt="Preview" class="hidden w-full h-full object-cover">
+                            </div>
+                            <div class="flex-1">
+                                <input type="file" id="prodImagenFile" accept="image/*" class="w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-aura-green-light file:text-aura-green hover:file:bg-green-100 transition-colors cursor-pointer">
+                                <p class="text-xs text-gray-400 mt-1">Se subirá a Cloudinary automáticamente al guardar.</p>
+                            </div>
+                        </div>
+                        <input type="hidden" id="prodImagen" value="">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Título -->
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nombre del producto *</label>
+                            <input type="text" id="prodTitulo" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="Ej. Coca Cola 600 ml">
+                        </div>
+
+                        <!-- Categoría -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Categoría *</label>
+                            <select id="prodCategoria" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none">
+                                <option value="">Seleccionar categoría...</option>
+                            </select>
+                        </div>
+
+                        <!-- Precio -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Precio (S/) *</label>
+                            <div class="relative">
+                                <span class="absolute left-4 top-2.5 text-gray-500 text-sm">S/</span>
+                                <input type="number" id="prodPrecio" step="0.01" min="0" required class="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="0.00">
+                            </div>
+                        </div>
+
+                        <!-- Stock -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Stock *</label>
+                            <input type="number" id="prodStock" min="0" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="0">
+                        </div>
+
+                        <!-- Tiempo de entrega min -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tiempo entrega (min)</label>
+                            <input type="number" id="prodEntregaMin" min="5" value="15" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="15">
+                        </div>
+
+                        <!-- Tiempo de entrega max -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tiempo entrega (max)</label>
+                            <input type="number" id="prodEntregaMax" min="5" value="30" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none" placeholder="30">
+                        </div>
+
+                        <!-- Destacado -->
+                        <div class="flex items-center gap-3 pt-5">
+                            <input type="checkbox" id="prodDestacado" class="w-4 h-4 text-aura-green rounded focus:ring-aura-green">
+                            <label for="prodDestacado" class="text-sm font-medium text-gray-700">Producto destacado</label>
+                        </div>
+
+                        <!-- Activo -->
+                        <div class="flex items-center gap-3 pt-5">
+                            <input type="checkbox" id="prodActivo" checked class="w-4 h-4 text-aura-green rounded focus:ring-aura-green">
+                            <label for="prodActivo" class="text-sm font-medium text-gray-700">Visible en la app</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="p-6 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50 rounded-b-2xl">
+                <button onclick="closeProductModal()" class="px-5 py-2.5 rounded-xl font-medium text-gray-600 hover:bg-gray-200 transition-colors">
+                    Cancelar
+                </button>
+                <button onclick="guardarProducto()" id="btnGuardarProducto" class="px-5 py-2.5 rounded-xl font-medium text-white bg-aura-green hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="btnGuardarText">Guardar Producto</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- CONFIGURACIÓN FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5sj9g_42PPB-L-6hZoeGSAvH6a3mngFY",
+            authDomain: "minimarket-aura.firebaseapp.com",
+            projectId: "minimarket-aura",
+            storageBucket: "minimarket-aura.firebasestorage.app",
+            messagingSenderId: "30983630162",
+            appId: "1:30983630162:web:509c877bef40d7da6a1e8b"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- AUTH GUARD ---
+        const datosUsuario = JSON.parse(sessionStorage.getItem('adminUser'));
+        if (!datosUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        // --- LOGOUT ---
+        document.getElementById('logoutBtn').addEventListener('click', async function(e) {
+            e.preventDefault();
+            await auth.signOut();
+            sessionStorage.removeItem('adminUser');
+            window.location.href = 'login.html';
+        });
+
+        // --- DATOS DINÁMICOS DEL USUARIO ---
+        (function cargarDatosUsuario() {
+            if (!datosUsuario) return;
+            const nombreCompleto = datosUsuario.nombres + ' ' + datosUsuario.apellidos;
+            const inicial = (datosUsuario.nombres || 'A').charAt(0).toUpperCase();
+            const rolLabel = {
+                'administrador': 'Administrador',
+                'cajero': 'Cajero',
+                'supervisor': 'Supervisor'
+            }[datosUsuario.rol] || datosUsuario.rol;
+
+            document.getElementById('userName').textContent = nombreCompleto.trim() || 'Usuario';
+            document.getElementById('userRol').textContent = rolLabel;
+            document.getElementById('userAvatar').textContent = inicial;
+        })();
+
+        // --- CONFIGURACIÓN CLOUDINARY ---
+        const CLOUDINARY_CLOUD_NAME = 'dt48jxzvc';
+        const CLOUDINARY_UPLOAD_PRESET = 'productos';
+        const CLOUDINARY_UPLOAD_URL = 'https://api.cloudinary.com/v1_1/' + CLOUDINARY_CLOUD_NAME + '/image/upload';
+
+        // --- ESTADO GLOBAL ---
+        let categoriasMap = {};        // { docId: { nombre, color, activo } }
+        let productosCache = [];       // [{ id, ...datos }]
+        let productoEditandoId = null;
+
+        // --- TOAST ---
+        function mostrarToast(mensaje, tipo) {
+            const icono = tipo === 'success' ? 'check_circle' : tipo === 'error' ? 'error' : 'info';
+            const colorIcono = tipo === 'success' ? 'text-green-400' : tipo === 'error' ? 'text-red-400' : 'text-blue-400';
+            const toast = document.createElement('div');
+            toast.className = 'bg-gray-800 text-white px-6 py-3 rounded-xl shadow-2xl transform transition-all duration-300 translate-y-10 opacity-0 flex items-center gap-3';
+            toast.innerHTML = `
+                <span class="material-symbols-rounded ${colorIcono}">${icono}</span>
+                <span class="font-medium text-sm">${mensaje}</span>
+            `;
+            document.getElementById('toastContainer').appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- SUBIR IMAGEN A CLOUDINARY (llamado desde guardarProducto) ---
+        async function subirImagenACloudinary(file) {
+            var tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+            if (tiposPermitidos.indexOf(file.type) === -1) {
+                throw new Error('Formato no válido. Usa JPG, PNG, WebP, GIF o AVIF.');
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                throw new Error('La imagen no debe superar los 10 MB.');
+            }
+
+            var formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+            var response = await fetch(CLOUDINARY_UPLOAD_URL, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error('Error HTTP ' + response.status + ' al subir a Cloudinary.');
+            }
+
+            var data = await response.json();
+            return data.secure_url || data.url;
+        }
+
+        function mostrarPreview(url) {
+            var preview = document.getElementById('imgPreview');
+            var placeholder = document.getElementById('imgPlaceholder');
+            var container = document.getElementById('imgPreviewContainer');
+
+            if (url) {
+                preview.src = url;
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                container.classList.remove('border-dashed', 'border-gray-200');
+                container.classList.add('border-solid', 'border-green-300');
+            } else {
+                preview.src = '';
+                preview.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                container.classList.add('border-dashed', 'border-gray-200');
+                container.classList.remove('border-solid', 'border-green-300');
+            }
+        }
+
+        // --- ESCUCHAR CATEGORÍAS EN TIEMPO REAL ---
+        function escucharCategorias() {
+            db.collection('categorias').onSnapshot(function(snapshot) {
+                categoriasMap = {};
+                snapshot.forEach(function(doc) {
+                    categoriasMap[doc.id] = doc.data();
+                });
+                poblarSelectoresCategoria();
+                filtrarProductos();
+            }, function(error) {
+                console.error('Error al escuchar categorías:', error);
+            });
+        }
+
+        function poblarSelectoresCategoria() {
+            const opciones = Object.entries(categoriasMap)
+                .filter(function(_a) { var a = _a[1]; return a.activo !== false; })
+                .sort(function(_b, _c) { var b = _b[1]; var c = _c[1]; return b.nombre.localeCompare(c.nombre); });
+
+            // Select del filtro en toolbar
+            var filterSelect = document.getElementById('filterCategory');
+            filterSelect.innerHTML = '<option value="">Todas las categorías</option>';
+            opciones.forEach(function(_d) { var id = _d[0]; var cat = _d[1];
+                filterSelect.innerHTML += '<option value="' + id + '">' + cat.nombre + '</option>';
+            });
+
+            // Select del modal de producto
+            var prodSelect = document.getElementById('prodCategoria');
+            prodSelect.innerHTML = '<option value="">Seleccionar categoría...</option>';
+            opciones.forEach(function(_e) { var id = _e[0]; var cat = _e[1];
+                prodSelect.innerHTML += '<option value="' + id + '">' + cat.nombre + '</option>';
+            });
+
+            // Lista en el modal de categorías
+            renderCategoryList();
+        }
+
+        // --- ESCUCHAR PRODUCTOS EN TIEMPO REAL ---
+        function escucharProductos() {
+            db.collection('productos').onSnapshot(function(snapshot) {
+                productosCache = [];
+                snapshot.forEach(function(doc) {
+                    productosCache.push({ id: doc.id, data: doc.data() });
+                });
+                filtrarProductos();
+            }, function(error) {
+                console.error('Error al escuchar productos:', error);
+            });
+        }
+
+        // --- FILTRAR Y RENDERIZAR TABLA ---
+        function filtrarProductos() {
+            var searchTerm = (document.getElementById('searchInput').value || '').toLowerCase();
+            var catFilter = document.getElementById('filterCategory').value;
+
+            var filtrados = productosCache.filter(function(p) {
+                var matchSearch = !searchTerm || (p.data.titulo || '').toLowerCase().includes(searchTerm);
+                var matchCat = !catFilter || p.data.categoriaId === catFilter;
+                return matchSearch && matchCat;
+            });
+
+            renderTabla(filtrados);
+        }
+
+        function renderTabla(productos) {
+            var tbody = document.getElementById('productTableBody');
+            document.getElementById('productCount').textContent = productos.length + ' producto' + (productos.length !== 1 ? 's' : '');
+
+            if (productos.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-12 text-center text-gray-400"><span class="material-symbols-rounded text-4xl mb-2 block">inventory_2</span><p class="font-medium">No se encontraron productos</p></td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = productos.map(function(p) {
+                var cat = categoriasMap[p.data.categoriaId];
+                var nombreCat = cat ? cat.nombre : 'Sin categoría';
+                var colorCat = cat ? cat.color : '#94a3b8';
+                var imagen = p.data.imagen || '';
+                var precio = typeof p.data.precio === 'number' ? p.data.precio.toFixed(2) : '0.00';
+                var stock = p.data.stock || 0;
+                var activo = p.data.activo !== false;
+                var destacado = p.data.destacado === true;
+
+                var stockClass = stock === 0 ? 'bg-red-100 text-red-700' : stock <= 10 ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-700';
+                var stockExtra = stock === 0 ? '' : stock <= 10 ? '<p class="text-[10px] text-yellow-600 mt-1">Bajo stock</p>' : '';
+                var estadoHtml = activo
+                    ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700"><span class="w-1.5 h-1.5 rounded-full bg-green-600"></span> Activo</span>'
+                    : '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600"><span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span> Oculto</span>';
+
+                var imgHtml = imagen
+                    ? '<img src="' + imagen + '" alt="' + p.data.titulo + '" class="w-full h-full object-cover">'
+                    : '<span class="material-symbols-rounded text-gray-300">image</span>';
+
+                return '<tr class="hover:bg-gray-50/50 transition-colors group">' +
+                    '<td class="px-6 py-4">' +
+                        '<div class="flex items-center gap-3">' +
+                            '<div class="w-12 h-12 rounded-lg bg-gray-100 flex-shrink-0 flex items-center justify-center border border-gray-200 overflow-hidden">' + imgHtml + '</div>' +
+                            '<div>' +
+                                '<p class="font-semibold text-aura-dark">' + (p.data.titulo || 'Sin nombre') + (destacado ? ' <span class="material-symbols-rounded text-yellow-500 text-sm align-middle">star</span>' : '') + '</p>' +
+                                '<p class="text-xs text-gray-400">' + (p.data.entregaMin || '?') + '-' + (p.data.entregaMax || '?') + ' min</p>' +
+                            '</div>' +
+                        '</div>' +
+                    '</td>' +
+                    '<td class="px-6 py-4 text-gray-600">' +
+                        '<span class="inline-flex items-center gap-1.5">' +
+                            '<span class="w-3 h-3 rounded-full border-2 border-gray-200" style="background-color:' + colorCat + '"></span>' + nombreCat +
+                        '</span>' +
+                    '</td>' +
+                    '<td class="px-6 py-4 font-medium text-aura-dark">S/ ' + precio + '</td>' +
+                    '<td class="px-6 py-4"><span class="px-2.5 py-1 ' + stockClass + ' rounded-md font-medium text-xs">' + stock + ' un.</span>' + stockExtra + '</td>' +
+                    '<td class="px-6 py-4">' + estadoHtml + '</td>' +
+                    '<td class="px-6 py-4 text-right">' +
+                        '<button onclick="editarProducto(\'' + p.id + '\')" class="p-2 text-gray-400 hover:text-aura-green hover:bg-green-50 rounded-lg transition-colors" title="Editar">' +
+                            '<span class="material-symbols-rounded text-xl">edit</span>' +
+                        '</button>' +
+                        '<button onclick="eliminarProducto(\'' + p.id + '\', \'' + (p.data.titulo || '').replace(/'/g, "\\'") + '\')" class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">' +
+                            '<span class="material-symbols-rounded text-xl">delete</span>' +
+                        '</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        // --- MODAL DE CATEGORÍAS ---
+        function openCategoryModal() {
+            document.getElementById('catOverlay').classList.remove('hidden');
+            var modal = document.getElementById('categoryModal');
+            modal.classList.remove('hidden');
+            var content = modal.querySelector('div');
+            setTimeout(function() {
+                content.classList.add('modal-enter-active');
+                content.classList.remove('modal-enter');
+            }, 10);
+            renderCategoryList();
+        }
+
+        function closeCategoryModal() {
+            var content = document.getElementById('categoryModal').querySelector('div');
+            content.classList.remove('modal-enter-active');
+            content.classList.add('modal-enter');
+            setTimeout(function() {
+                document.getElementById('catOverlay').classList.add('hidden');
+                document.getElementById('categoryModal').classList.add('hidden');
+            }, 200);
+            document.getElementById('categoryForm').reset();
+        }
+
+        function renderCategoryList() {
+            var container = document.getElementById('categoryList');
+            var entries = Object.entries(categoriasMap).sort(function(_f, _10) { var a = _f[1]; var b = _10[1]; return a.nombre.localeCompare(b.nombre); });
+
+            if (entries.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-400 text-center py-4">No hay categorías registradas. Crea la primera arriba.</p>';
+                return;
+            }
+
+            container.innerHTML = entries.map(function(_11) { var id = _11[0]; var cat = _11[1];
+                return '<div class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">' +
+                    '<div class="flex items-center gap-3">' +
+                        '<span class="w-5 h-5 rounded-full border-2 border-gray-200" style="background-color:' + (cat.color || '#94a3b8') + '"></span>' +
+                        '<span class="font-medium text-sm text-aura-dark">' + cat.nombre + '</span>' +
+                        (cat.activo === false ? '<span class="text-xs text-gray-400 bg-gray-200 px-2 py-0.5 rounded-full">Inactivo</span>' : '') +
+                    '</div>' +
+                    '<div class="flex items-center gap-1">' +
+                        '<button onclick="toggleCategoria(\'' + id + '\')" class="p-1.5 text-gray-400 hover:text-aura-green rounded-lg transition-colors" title="' + (cat.activo !== false ? 'Desactivar' : 'Activar') + '">' +
+                            '<span class="material-symbols-rounded text-lg">' + (cat.activo !== false ? 'toggle_on' : 'toggle_off') + '</span>' +
+                        '</button>' +
+                        '<button onclick="eliminarCategoria(\'' + id + '\', \'' + cat.nombre.replace(/'/g, "\\'") + '\')" class="p-1.5 text-gray-400 hover:text-red-500 rounded-lg transition-colors" title="Eliminar">' +
+                            '<span class="material-symbols-rounded text-lg">delete</span>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        async function guardarCategoria() {
+            var nombre = document.getElementById('catNombre').value.trim();
+            var color = document.getElementById('catColor').value;
+            if (!nombre) return;
+
+            try {
+                await db.collection('categorias').add({
+                    nombre: nombre,
+                    color: color,
+                    activo: true
+                });
+                document.getElementById('catNombre').value = '';
+                mostrarToast('Categoría "' + nombre + '" creada.', 'success');
+            } catch (error) {
+                console.error('Error al guardar categoría:', error);
+                mostrarToast('Error al guardar la categoría.', 'error');
+            }
+        }
+
+        async function toggleCategoria(id) {
+            var cat = categoriasMap[id];
+            if (!cat) return;
+            try {
+                await db.collection('categorias').doc(id).update({ activo: !(cat.activo !== false) });
+                mostrarToast('Estado de "' + cat.nombre + '" actualizado.', 'success');
+            } catch (error) {
+                console.error('Error al alternar categoría:', error);
+                mostrarToast('Error al actualizar.', 'error');
+            }
+        }
+
+        async function eliminarCategoria(id, nombre) {
+            var confirmBox = crearConfirmacion(
+                '¿Eliminar categoría?',
+                'La categoría "' + nombre + '" se eliminará permanentemente. Los productos que la usan no se borrarán.',
+                async function() {
+                    try {
+                        await db.collection('categorias').doc(id).delete();
+                        mostrarToast('Categoría eliminada.', 'success');
+                    } catch (error) {
+                        console.error('Error al eliminar categoría:', error);
+                        mostrarToast('Error al eliminar.', 'error');
+                    }
+                    confirmBox.remove();
+                }
+            );
+            document.body.appendChild(confirmBox);
+        }
+
+        // --- MODAL DE PRODUCTO ---
+        function openProductModal(mode) {
+            document.getElementById('productForm').reset();
+            productoEditandoId = null;
+            document.getElementById('prodActivo').checked = true;
+            document.getElementById('prodDestacado').checked = false;
+            document.getElementById('prodEntregaMin').value = 15;
+            document.getElementById('prodEntregaMax').value = 30;
+            document.getElementById('prodImagenFile').value = '';
+            document.getElementById('prodImagen').value = '';
+            mostrarPreview(null);
+            poblarSelectoresCategoria();
+
+            document.getElementById('modalTitle').textContent = mode === 'edit' ? 'Editar Producto' : 'Nuevo Producto';
+
+            document.getElementById('prodOverlay').classList.remove('hidden');
+            var modal = document.getElementById('productModal');
+            modal.classList.remove('hidden');
+            var content = modal.querySelector('div');
+            setTimeout(function() {
+                content.classList.add('modal-enter-active');
+                content.classList.remove('modal-enter');
+            }, 10);
+        }
+
+        function closeProductModal() {
+            var content = document.getElementById('productModal').querySelector('div');
+            content.classList.remove('modal-enter-active');
+            content.classList.add('modal-enter');
+            setTimeout(function() {
+                document.getElementById('prodOverlay').classList.add('hidden');
+                document.getElementById('productModal').classList.add('hidden');
+            }, 200);
+            productoEditandoId = null;
+        }
+
+        function editarProducto(id) {
+            var p = productosCache.find(function(item) { return item.id === id; });
+            if (!p) return;
+            openProductModal('edit');
+            productoEditandoId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Producto';
+            document.getElementById('prodTitulo').value = p.data.titulo || '';
+            document.getElementById('prodCategoria').value = p.data.categoriaId || '';
+            document.getElementById('prodPrecio').value = p.data.precio || 0;
+            document.getElementById('prodStock').value = p.data.stock || 0;
+            var imgUrl = p.data.imagen || '';
+            document.getElementById('prodImagen').value = imgUrl;
+            if (imgUrl) {
+                mostrarPreview(imgUrl);
+            }
+            document.getElementById('prodEntregaMin').value = p.data.entregaMin || 15;
+            document.getElementById('prodEntregaMax').value = p.data.entregaMax || 30;
+            document.getElementById('prodDestacado').checked = p.data.destacado === true;
+            document.getElementById('prodActivo').checked = p.data.activo !== false;
+        }
+
+        async function guardarProducto() {
+            var form = document.getElementById('productForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            var saveBtn = document.getElementById('btnGuardarProducto');
+            var saveBtnText = document.getElementById('btnGuardarText');
+            var originalText = saveBtnText.textContent;
+
+            // Deshabilitar botón mientras se procesa
+            saveBtn.disabled = true;
+
+            var titulo = document.getElementById('prodTitulo').value.trim();
+            var categoriaId = document.getElementById('prodCategoria').value;
+            var precio = parseFloat(document.getElementById('prodPrecio').value) || 0;
+            var stock = parseInt(document.getElementById('prodStock').value) || 0;
+            var imagenUrl = document.getElementById('prodImagen').value.trim();
+            var entregaMin = parseInt(document.getElementById('prodEntregaMin').value) || 15;
+            var entregaMax = parseInt(document.getElementById('prodEntregaMax').value) || 30;
+            var destacado = document.getElementById('prodDestacado').checked;
+            var activo = document.getElementById('prodActivo').checked;
+            var now = firebase.firestore.FieldValue.serverTimestamp();
+
+            try {
+                // Si hay un archivo seleccionado, subirlo a Cloudinary primero
+                var fileInput = document.getElementById('prodImagenFile');
+                var file = fileInput.files[0];
+                if (file) {
+                    saveBtnText.textContent = 'Subiendo imagen...';
+                    imagenUrl = await subirImagenACloudinary(file);
+                    // Actualizar el campo de URL con lo devuelto por Cloudinary
+                    document.getElementById('prodImagen').value = imagenUrl;
+                }
+
+                if (!imagenUrl) {
+                    mostrarToast('Debes seleccionar una imagen para el producto.', 'error');
+                    saveBtn.disabled = false;
+                    saveBtnText.textContent = originalText;
+                    return;
+                }
+
+                saveBtnText.textContent = 'Guardando...';
+
+                var datos = {
+                    categoriaId: categoriaId,
+                    titulo: titulo,
+                    precio: precio,
+                    imagen: imagenUrl,
+                    entregaMin: entregaMin,
+                    entregaMax: entregaMax,
+                    destacado: destacado,
+                    stock: stock,
+                    activo: activo,
+                    fechaActualizacion: now
+                };
+
+                if (productoEditandoId) {
+                    await db.collection('productos').doc(productoEditandoId).update(datos);
+                    mostrarToast('Producto actualizado exitosamente.', 'success');
+                } else {
+                    datos.fechaRegistro = now;
+                    await db.collection('productos').add(datos);
+                    mostrarToast('Producto creado exitosamente.', 'success');
+                }
+                closeProductModal();
+            } catch (error) {
+                console.error('Error al guardar producto:', error);
+                mostrarToast('Error al guardar el producto: ' + error.message, 'error');
+            } finally {
+                saveBtn.disabled = false;
+                saveBtnText.textContent = originalText;
+            }
+        }
+
+        function eliminarProducto(id, titulo) {
+            var confirmBox = crearConfirmacion(
+                '¿Eliminar producto?',
+                '"' + titulo + '" ya no estará visible en la app móvil. Esta acción no se puede deshacer.',
+                async function() {
+                    try {
+                        await db.collection('productos').doc(id).delete();
+                        mostrarToast('Producto eliminado.', 'success');
+                    } catch (error) {
+                        console.error('Error al eliminar producto:', error);
+                        mostrarToast('Error al eliminar.', 'error');
+                    }
+                    confirmBox.remove();
+                }
+            );
+            document.body.appendChild(confirmBox);
+        }
+
+        // --- CONFIRMACIÓN GENÉRICA ---
+        function crearConfirmacion(titulo, mensaje, onConfirmar) {
+            var box = document.createElement('div');
+            box.className = 'fixed inset-0 bg-gray-900/50 z-[60] flex items-center justify-center backdrop-blur-sm p-4';
+            box.innerHTML = ''
+                + '<div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl transform transition-all text-center">'
+                    + '<div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">'
+                        + '<span class="material-symbols-rounded text-3xl">warning</span>'
+                    + '</div>'
+                    + '<h3 class="text-lg font-bold text-gray-900 mb-2">' + titulo + '</h3>'
+                    + '<p class="text-sm text-gray-500 mb-6">' + mensaje + '</p>'
+                    + '<div class="flex gap-3 justify-center">'
+                        + '<button id="cancelBtn" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors w-full">Cancelar</button>'
+                        + '<button id="confirmBtn" class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors w-full shadow-sm">Sí, eliminar</button>'
+                    + '</div>'
+                + '</div>';
+
+            // Asignar eventos después de que el DOM esté listo
+            setTimeout(function() {
+                box.querySelector('#cancelBtn').addEventListener('click', function() { box.remove(); });
+                box.querySelector('#confirmBtn').addEventListener('click', onConfirmar);
+            }, 10);
+
+            return box;
+        }
+
+        // --- INICIAR ---
+        escucharCategorias();
+        escucharProductos();
+
+        // Preview local al seleccionar archivo
+        document.getElementById('prodImagenFile').addEventListener('change', function() {
+            var file = this.files[0];
+            if (file) {
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    mostrarPreview(e.target.result);
+                };
+                reader.readAsDataURL(file);
+            } else {
+                mostrarPreview(null);
+            }
+        });
+    </script>
+</body>
+</html>

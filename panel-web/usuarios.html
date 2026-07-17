@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Usuarios | Panel de Administración - Minimarket Aura</title>
+
+    <!-- Google Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'aura-green': '#00905b',
+                        'aura-green-light': '#e6f4ef',
+                        'aura-dark': '#0f172a',
+                        'aura-bg': '#f8fafc',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Animaciones para el Modal */
+        .modal-enter { opacity: 0; transform: scale(0.95) translateY(10px); }
+        .modal-enter-active { opacity: 1; transform: scale(1) translateY(0); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* Spinner */
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-aura-bg text-gray-800 flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex z-20 shrink-0">
+        <div class="h-16 flex items-center px-6 border-b border-gray-100">
+            <span class="material-symbols-rounded text-aura-green text-3xl mr-2">eco</span>
+            <span class="text-xl font-bold text-aura-dark tracking-tight">Aura Admin</span>
+        </div>
+
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto no-scrollbar">
+            <a href="index.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">dashboard</span>
+                Inicio
+            </a>
+            <a href="productos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">inventory_2</span>
+                Productos
+            </a>
+            <a href="cupones.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_activity</span>
+                Cupones
+            </a>
+            <a href="pedidos.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-gray-50 hover:text-aura-dark transition-colors font-medium">
+                <span class="material-symbols-rounded">local_shipping</span>
+                Pedidos
+                <span class="ml-auto bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs font-bold">5</span>
+            </a>
+            <a href="usuarios.html" class="flex items-center gap-3 px-4 py-3 rounded-xl bg-aura-green-light text-aura-green font-medium transition-colors">
+                <span class="material-symbols-rounded">group</span>
+                Usuarios
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-100">
+            <a href="login.html" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors font-medium w-full">
+                <span class="material-symbols-rounded">logout</span>
+                Cerrar Sesión
+            </a>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden">
+
+        <!-- Topbar -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 z-10 shadow-sm shrink-0">
+            <button class="md:hidden text-gray-500 hover:text-aura-dark">
+                <span class="material-symbols-rounded text-2xl">menu</span>
+            </button>
+            <h2 class="text-lg font-semibold text-aura-dark hidden sm:block">Control de Acceso</h2>
+            <div class="flex items-center gap-4 ml-auto">
+                <button class="text-gray-400 hover:text-aura-green transition-colors relative">
+                    <span class="material-symbols-rounded">notifications</span>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-gray-200">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-bold text-aura-dark" id="topbarNombre">Admin</p>
+                        <p class="text-xs text-gray-500" id="topbarRol">Administrador principal</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-full bg-aura-green text-white flex items-center justify-center font-bold" id="topbarAvatar">A</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-bold text-aura-dark">Usuarios del Sistema</h1>
+                    <p class="text-gray-500 text-sm mt-1">Administra administradores, empleados y delivery.</p>
+                </div>
+                <button onclick="openUserModal('add')" class="bg-aura-dark hover:bg-black text-white px-5 py-2.5 rounded-xl font-medium shadow-sm transition-colors flex items-center gap-2 w-full sm:w-auto justify-center">
+                    <span class="material-symbols-rounded text-xl">person_add</span>
+                    Nuevo Usuario
+                </button>
+            </div>
+
+            <!-- Filtros y Búsqueda -->
+            <div class="bg-white p-4 rounded-t-2xl border border-gray-200 border-b-0 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                <div class="relative w-full sm:w-96">
+                    <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400">search</span>
+                    <input type="text" id="searchInput" oninput="filterUsers()" placeholder="Buscar por nombre, correo o ID..." class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green transition-all">
+                </div>
+                <div class="flex gap-3 w-full sm:w-auto">
+                    <select id="roleFilter" onchange="filterUsers()" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-xl focus:ring-aura-green focus:border-aura-green p-2.5 outline-none w-full sm:w-auto font-medium">
+                        <option value="todos">Todos los roles</option>
+                        <option value="admin">Administradores</option>
+                        <option value="empleado">Empleados</option>
+                        <option value="delivery">Delivery</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabla de Usuarios -->
+            <div class="bg-white border border-gray-200 rounded-b-2xl shadow-sm overflow-hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[900px]">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                            <th class="px-6 py-4 font-semibold">Usuario</th>
+                            <th class="px-6 py-4 font-semibold">Contacto</th>
+                            <th class="px-6 py-4 font-semibold">Rol</th>
+                            <th class="px-6 py-4 font-semibold">Estado</th>
+                            <th class="px-6 py-4 font-semibold text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody" class="text-sm divide-y divide-gray-100">
+                        <!-- Cargando... -->
+                        <tr id="loadingRow">
+                            <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                <span class="material-symbols-rounded animate-spin text-3xl inline-block">sync</span>
+                                <p class="mt-2 text-sm">Cargando usuarios...</p>
+                            </td>
+                        </tr>
+                        <!-- Empty state -->
+                        <tr id="emptyRow" class="hidden">
+                            <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                <span class="material-symbols-rounded text-5xl">group_off</span>
+                                <p class="mt-2 text-sm font-medium">No hay usuarios registrados</p>
+                                <p class="text-xs mt-1">Crea tu primer usuario usando el botón "Nuevo Usuario"</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Paginación -->
+            <div class="flex items-center justify-between mt-6">
+                <p class="text-sm text-gray-500" id="userCountText">Cargando...</p>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Overlay del Modal -->
+    <div id="userModalOverlay" class="fixed inset-0 bg-gray-900/60 z-40 hidden backdrop-blur-sm transition-opacity" onclick="closeUserModal()"></div>
+
+    <!-- Contenedor del Modal -->
+    <div id="userModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col pointer-events-auto transform transition-all modal-enter" onclick="event.stopPropagation()">
+
+            <!-- Header -->
+            <div class="flex justify-between items-center p-6 border-b border-gray-100">
+                <h3 id="modalUserTitle" class="text-xl font-bold text-aura-dark flex items-center gap-2">
+                    <span class="material-symbols-rounded text-aura-green">person_add</span>
+                    Nuevo Usuario
+                </h3>
+                <button onclick="closeUserModal()" class="text-gray-400 hover:text-gray-800 bg-gray-50 hover:bg-gray-100 p-2 rounded-full transition-colors">
+                    <span class="material-symbols-rounded text-xl block">close</span>
+                </button>
+            </div>
+
+            <!-- Cuerpo Scrolleable -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <form id="userForm" class="space-y-6">
+
+                    <!-- ID (solo edición) -->
+                    <div id="editIdRow" class="hidden flex items-center justify-between pb-4 border-b border-gray-100">
+                        <div>
+                            <p class="text-sm font-bold text-gray-800">ID del Usuario</p>
+                            <p class="text-xs text-gray-500">El ID se genera automáticamente al crear el usuario.</p>
+                        </div>
+                        <span id="userIdDisplay" class="text-sm font-mono bg-gray-100 px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600"></span>
+                    </div>
+
+                    <!-- Campos Personales -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nombres *</label>
+                            <input type="text" id="userNombres" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all" placeholder="Ej. Juan Carlos">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Apellidos *</label>
+                            <input type="text" id="userApellidos" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all" placeholder="Ej. Pérez Gómez">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Correo Electrónico *</label>
+                            <div class="relative">
+                                <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400 text-xl">mail</span>
+                                <input type="email" id="userCorreo" required class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all" placeholder="usuario@correo.com">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+                            <div class="relative">
+                                <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400 text-xl">call</span>
+                                <input type="tel" id="userTelefono" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all" placeholder="+51 999 999 999">
+                            </div>
+                        </div>
+
+                        <!-- Rol -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Rol del Usuario *</label>
+                            <select id="userRol" required class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all">
+                                <option value="empleado">Empleado</option>
+                                <option value="delivery">Delivery</option>
+                                <option value="admin">Administrador</option>
+                            </select>
+                        </div>
+
+                        <!-- Contraseña (solo para nuevo usuario) -->
+                        <div id="passwordFieldGroup">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Contraseña de Acceso *</label>
+                            <div class="relative">
+                                <span class="material-symbols-rounded absolute left-3 top-2.5 text-gray-400 text-xl">lock</span>
+                                <input type="password" id="userPassword" required class="w-full pl-10 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-aura-green/20 focus:border-aura-green outline-none transition-all" placeholder="Asignar contraseña">
+                                <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 transition-colors" title="Ver contraseña">
+                                    <span class="material-symbols-rounded text-xl" id="eyeIcon">visibility</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Foto de Perfil -->
+                    <div class="pt-5 border-t border-gray-100">
+                        <label class="block text-sm font-medium text-gray-700 mb-3">Foto de Perfil</label>
+                        <div class="flex items-center gap-5">
+                            <div id="photoPreview" class="w-16 h-16 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden shrink-0">
+                                <span class="material-symbols-rounded text-gray-400 text-3xl">person</span>
+                            </div>
+                            <div class="flex-1">
+                                <label class="cursor-pointer inline-block px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100 hover:border-gray-300 transition-colors">
+                                    <span class="material-symbols-rounded text-[18px] align-middle mr-1">upload</span>
+                                    Seleccionar imagen
+                                    <input type="file" id="userPhotoInput" accept="image/*" class="hidden" onchange="previewPhoto(event)">
+                                </label>
+                                <button type="button" onclick="clearPhoto()" class="ml-2 text-sm text-red-500 hover:text-red-700 px-2 py-2 rounded-lg hover:bg-red-50 transition-colors" title="Quitar foto">
+                                    <span class="material-symbols-rounded text-xl align-middle">delete</span>
+                                </button>
+                                <p class="text-xs text-gray-400 mt-1.5">JPG, PNG o WebP. Se subirá a Cloudinary.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Estado y Opciones -->
+                    <div class="pt-5 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+
+                        <!-- Toggle Estado -->
+                        <label class="flex items-center gap-3 cursor-pointer p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <div class="relative">
+                                <input type="checkbox" id="userEstado" class="sr-only peer" checked>
+                                <div class="w-10 h-5 bg-red-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-aura-green"></div>
+                            </div>
+                            <span class="text-sm font-bold text-gray-700">Cuenta Activa</span>
+                        </label>
+
+                        <!-- Generar Contraseña Aleatoria -->
+                        <button type="button" onclick="generateRandomPassword()" class="text-sm font-medium text-aura-green hover:text-green-800 hover:bg-green-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                            <span class="material-symbols-rounded text-[18px]">autorenew</span>
+                            Generar Aleatoria
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-6 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl flex justify-end gap-3">
+                <button onclick="closeUserModal()" class="px-5 py-2.5 rounded-xl font-medium text-gray-600 hover:bg-gray-200 transition-colors text-sm">
+                    Cancelar
+                </button>
+                <button id="saveBtn" onclick="saveUser()" class="px-5 py-2.5 rounded-xl font-medium text-white bg-aura-dark hover:bg-black transition-colors shadow-sm text-sm flex items-center gap-2">
+                    <span class="material-symbols-rounded text-[18px]">save</span>
+                    Guardar Usuario
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ─────────── Firebase Config ───────────
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5sj9g_42PPB-L-6hZoeGSAvH6a3mngFY",
+            authDomain: "minimarket-aura.firebaseapp.com",
+            projectId: "minimarket-aura",
+            storageBucket: "minimarket-aura.firebasestorage.app",
+            messagingSenderId: "30983630162",
+            appId: "1:30983630162:web:509c877bef40d7da6a1e8b"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ─────────── Estado Global ───────────
+        let allUsers = [];
+        let editingUserId = null;
+        let modalMode = 'add';
+
+        // ─────────── Elementos del DOM ───────────
+        const overlay = document.getElementById('userModalOverlay');
+        const modal = document.getElementById('userModal');
+
+        // ─────────── Auth Guard ───────────
+        const datosUsuario = JSON.parse(sessionStorage.getItem('adminUser'));
+        if (!datosUsuario) {
+            window.location.href = 'login.html';
+        }
+
+        // ─────────── Logout ───────────
+        document.addEventListener('DOMContentLoaded', () => {
+            const logoutBtn = document.querySelector('aside a[href="login.html"]');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', async function(e) {
+                    e.preventDefault();
+                    await auth.signOut();
+                    sessionStorage.removeItem('adminUser');
+                    window.location.href = 'login.html';
+                });
+            }
+        });
+
+        // ─────────── Inicialización ───────────
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarTopbar();
+            cargarUsuarios();
+        });
+
+        function cargarTopbar() {
+            const stored = sessionStorage.getItem('adminUser');
+            if (stored) {
+                const u = JSON.parse(stored);
+                const nombreCompleto = (u.nombres || '') + ' ' + (u.apellidos || '');
+                const inicial = (u.nombres || 'A').charAt(0).toUpperCase();
+                const rolLabel = {
+                    'admin': 'Administrador',
+                    'empleado': 'Empleado',
+                    'delivery': 'Delivery'
+                }[u.rol] || u.rol || 'Usuario';
+
+                document.getElementById('topbarNombre').textContent = nombreCompleto.trim() || 'Usuario';
+                document.getElementById('topbarRol').textContent = rolLabel;
+
+                const avatar = document.getElementById('topbarAvatar');
+                if (u.photoUrl) {
+                    avatar.innerHTML = `<img src="${u.photoUrl}" class="w-full h-full object-cover rounded-full">`;
+                } else {
+                    avatar.textContent = inicial;
+                }
+            }
+        }
+
+        // ─────────── CRUD: Cargar Usuarios ───────────
+        async function cargarUsuarios() {
+            const tbody = document.getElementById('usersTableBody');
+            const loadingRow = document.getElementById('loadingRow');
+            const emptyRow = document.getElementById('emptyRow');
+
+            loadingRow.classList.remove('hidden');
+            emptyRow.classList.add('hidden');
+            // Quitar filas previas (dejando loadingRow y emptyRow)
+            Array.from(tbody.children).forEach(child => {
+                if (child.id !== 'loadingRow' && child.id !== 'emptyRow') child.remove();
+            });
+
+            try {
+                const snapshot = await db.collection('usuariosSistema').orderBy('fechaRegistro', 'desc').get();
+                allUsers = [];
+                snapshot.forEach(doc => {
+                    allUsers.push({ uid: doc.id, ...doc.data() });
+                });
+                renderizarUsuarios(allUsers);
+            } catch (err) {
+                console.error('Error al cargar usuarios:', err);
+                showToast('error', 'Error al cargar usuarios: ' + err.message, 'bg-red-600');
+                loadingRow.classList.add('hidden');
+                emptyRow.classList.remove('hidden');
+                emptyRow.querySelector('p').textContent = 'Error al cargar datos';
+            }
+        }
+
+        function renderizarUsuarios(usuarios) {
+            const tbody = document.getElementById('usersTableBody');
+            const loadingRow = document.getElementById('loadingRow');
+            const emptyRow = document.getElementById('emptyRow');
+
+            // Quitar filas de datos previas
+            Array.from(tbody.children).forEach(child => {
+                if (child.id !== 'loadingRow' && child.id !== 'emptyRow') child.remove();
+            });
+
+            loadingRow.classList.add('hidden');
+
+            if (usuarios.length === 0) {
+                emptyRow.classList.remove('hidden');
+                document.getElementById('userCountText').textContent = '0 usuarios encontrados';
+                return;
+            }
+
+            emptyRow.classList.add('hidden');
+            document.getElementById('userCountText').textContent = `Mostrando ${usuarios.length} usuario${usuarios.length !== 1 ? 's' : ''}`;
+
+            usuarios.forEach((u, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50/50 transition-colors' + (u.estado !== 'activo' ? ' opacity-75 bg-gray-50/30' : '');
+
+                const iniciales = ((u.nombres || '')[0] || '') + ((u.apellidos || '')[0] || '');
+                const colorClases = getAvatarColor(index);
+
+                const avatarHtml = u.photoUrl
+                    ? `<img src="${u.photoUrl}" class="w-10 h-10 rounded-full object-cover shrink-0 border border-gray-200">`
+                    : `<div class="w-10 h-10 rounded-full ${colorClases.bg} ${colorClases.text} font-bold flex items-center justify-center shrink-0 border ${colorClases.border}">${iniciales || '?'}</div>`;
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-4">
+                            ${avatarHtml}
+                            <div>
+                                <p class="font-bold text-aura-dark flex items-center gap-2">
+                                    ${u.nombres || ''} ${u.apellidos || ''}
+                                    <span class="text-[10px] font-mono bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200">#${u.employeeId || 'N/A'}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-gray-600 flex flex-col gap-1">
+                            <span class="flex items-center gap-1.5 text-xs"><span class="material-symbols-rounded text-[14px] text-gray-400">mail</span> ${u.correo || ''}</span>
+                            <span class="flex items-center gap-1.5 text-xs"><span class="material-symbols-rounded text-[14px] text-gray-400">call</span> ${u.telefono || '—'}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        ${badgeRol(u.rol)}
+                    </td>
+                    <td class="px-6 py-4">
+                        ${badgeEstado(u.estado)}
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <button onclick="openEditModal('${u.uid}')" class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
+                            <span class="material-symbols-rounded text-xl">edit</span>
+                        </button>
+                        <button onclick="confirmUserToggle('${u.uid}')" class="p-2 text-gray-400 hover:text-amber-500 hover:bg-amber-50 rounded-lg transition-colors" title="${u.estado === 'activo' ? 'Desactivar' : 'Activar'}">
+                            <span class="material-symbols-rounded text-xl">${u.estado === 'activo' ? 'toggle_off' : 'toggle_on'}</span>
+                        </button>
+                        <button onclick="confirmPermanentDelete('${u.uid}')" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar permanentemente">
+                            <span class="material-symbols-rounded text-xl">delete_forever</span>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function badgeRol(rol) {
+            const map = {
+                admin: { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', label: 'Administrador' },
+                empleado: { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', label: 'Empleado' },
+                delivery: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'Delivery' },
+            };
+            const r = map[rol] || { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-200', label: rol || 'Desconocido' };
+            return `<span class="px-2.5 py-1 ${r.bg} ${r.text} ${r.border} rounded-lg text-xs font-bold tracking-wide">${r.label}</span>`;
+        }
+
+        function badgeEstado(estado) {
+            if (estado === 'activo') {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Activo
+                </span>`;
+            }
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-600 border border-red-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Inactivo
+            </span>`;
+        }
+
+        function getAvatarColor(index) {
+            const colors = [
+                { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200' },
+                { bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-200' },
+                { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200' },
+                { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-200' },
+                { bg: 'bg-rose-100', text: 'text-rose-700', border: 'border-rose-200' },
+                { bg: 'bg-cyan-100', text: 'text-cyan-700', border: 'border-cyan-200' },
+            ];
+            return colors[index % colors.length];
+        }
+
+        // ─────────── Búsqueda y Filtro ───────────
+        function filterUsers() {
+            const q = document.getElementById('searchInput').value.toLowerCase().trim();
+            const rol = document.getElementById('roleFilter').value;
+
+            let filtrados = allUsers;
+
+            if (rol !== 'todos') {
+                filtrados = filtrados.filter(u => u.rol === rol);
+            }
+
+            if (q) {
+                filtrados = filtrados.filter(u => {
+                    const nombre = `${u.nombres || ''} ${u.apellidos || ''}`.toLowerCase();
+                    const correo = (u.correo || '').toLowerCase();
+                    const empId = (u.employeeId || '').toLowerCase();
+                    return nombre.includes(q) || correo.includes(q) || empId.includes(q);
+                });
+            }
+
+            renderizarUsuarios(filtrados);
+        }
+
+        // ─────────── Generar Employee ID ───────────
+        async function generarEmployeeId() {
+            const ref = db.collection('contadores').doc('empleados');
+            const resultado = await db.runTransaction(async (tx) => {
+                const snap = await tx.get(ref);
+                const ultimoId = snap.exists ? (snap.data().ultimoId || 0) : 0;
+                const nuevoId = ultimoId + 1;
+                tx.set(ref, { ultimoId: nuevoId }, { merge: true });
+                return 'EMP-' + String(nuevoId).padStart(6, '0');
+            });
+            return resultado;
+        }
+
+        // ─────────── Modal ───────────
+        function openUserModal(mode) {
+            modalMode = mode;
+            editingUserId = null;
+            document.getElementById('userForm').reset();
+            document.getElementById('userPassword').required = true;
+            document.getElementById('passwordFieldGroup').classList.remove('hidden');
+            document.getElementById('editIdRow').classList.add('hidden');
+            clearPhoto();
+            currentPhotoUrl = '';
+
+            if (mode === 'add') {
+                document.getElementById('modalUserTitle').innerHTML = '<span class="material-symbols-rounded text-aura-green">person_add</span> Nuevo Usuario';
+                document.getElementById('saveBtn').innerHTML = '<span class="material-symbols-rounded text-[18px]">save</span> Guardar Usuario';
+            }
+
+            overlay.classList.remove('hidden');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.querySelector('div').classList.add('modal-enter-active');
+                modal.querySelector('div').classList.remove('modal-enter');
+            }, 10);
+        }
+
+        async function openEditModal(uid) {
+            modalMode = 'edit';
+            editingUserId = uid;
+            document.getElementById('modalUserTitle').innerHTML = '<span class="material-symbols-rounded text-blue-500">manage_accounts</span> Editar Usuario';
+            document.getElementById('saveBtn').innerHTML = '<span class="material-symbols-rounded text-[18px]">save</span> Actualizar Usuario';
+            document.getElementById('editIdRow').classList.remove('hidden');
+            document.getElementById('userPassword').required = false;
+            document.getElementById('passwordFieldGroup').classList.add('hidden');
+
+            try {
+                const doc = await db.collection('usuariosSistema').doc(uid).get();
+                if (!doc.exists) {
+                    showToast('error', 'El usuario no existe en la base de datos.', 'bg-red-600');
+                    return;
+                }
+                const d = doc.data();
+                document.getElementById('userIdDisplay').textContent = '#' + (d.employeeId || 'N/A');
+                document.getElementById('userNombres').value = d.nombres || '';
+                document.getElementById('userApellidos').value = d.apellidos || '';
+                document.getElementById('userCorreo').value = d.correo || '';
+                document.getElementById('userTelefono').value = d.telefono || '';
+                document.getElementById('userRol').value = d.rol || 'empleado';
+                document.getElementById('userEstado').checked = d.estado === 'activo';
+
+                currentPhotoUrl = d.photoUrl || '';
+                selectedPhotoFile = null;
+                document.getElementById('userPhotoInput').value = '';
+                const preview = document.getElementById('photoPreview');
+                if (currentPhotoUrl) {
+                    preview.innerHTML = `<img src="${currentPhotoUrl}" class="w-full h-full object-cover rounded-full">`;
+                } else {
+                    preview.innerHTML = '<span class="material-symbols-rounded text-gray-400 text-3xl">person</span>';
+                }
+
+                overlay.classList.remove('hidden');
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.querySelector('div').classList.add('modal-enter-active');
+                    modal.querySelector('div').classList.remove('modal-enter');
+                }, 10);
+            } catch (err) {
+                console.error('Error al cargar usuario para editar:', err);
+                showToast('error', 'Error al cargar datos del usuario.', 'bg-red-600');
+            }
+        }
+
+        function closeUserModal() {
+            const mc = modal.querySelector('div');
+            mc.classList.remove('modal-enter-active');
+            mc.classList.add('modal-enter');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // ─────────── Cloudinary Upload ───────────
+        const CLOUD_NAME = 'dt48jxzvc';
+        const UPLOAD_PRESET = 'fotos-perfil';
+        let selectedPhotoFile = null;
+        let currentPhotoUrl = '';
+
+        function previewPhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            selectedPhotoFile = file;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const preview = document.getElementById('photoPreview');
+                preview.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover rounded-full">`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPhoto() {
+            selectedPhotoFile = null;
+            document.getElementById('userPhotoInput').value = '';
+            const preview = document.getElementById('photoPreview');
+            preview.innerHTML = '<span class="material-symbols-rounded text-gray-400 text-3xl">person</span>';
+        }
+
+        async function uploadPhotoToCloudinary(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('upload_preset', UPLOAD_PRESET);
+            formData.append('folder', 'perfiles');
+
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+                method: 'POST',
+                body: formData,
+            });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error?.message || 'Error al subir la imagen a Cloudinary');
+            }
+            const data = await res.json();
+            return data.secure_url;
+        }
+
+        // ─────────── Guardar / Crear ───────────
+        async function saveUser() {
+            const form = document.getElementById('userForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const nombres = document.getElementById('userNombres').value.trim();
+            const apellidos = document.getElementById('userApellidos').value.trim();
+            const correo = document.getElementById('userCorreo').value.trim();
+            const telefono = document.getElementById('userTelefono').value.trim();
+            const rol = document.getElementById('userRol').value;
+            const estado = document.getElementById('userEstado').checked ? 'activo' : 'inactivo';
+
+            const btn = document.getElementById('saveBtn');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="material-symbols-rounded text-[18px] spinner">sync</span> Guardando...';
+            btn.disabled = true;
+
+            try {
+                // Subir foto si se seleccionó una nueva
+                let photoUrl = currentPhotoUrl;
+                if (selectedPhotoFile) {
+                    btn.innerHTML = '<span class="material-symbols-rounded text-[18px] spinner">sync</span> Subiendo foto...';
+                    photoUrl = await uploadPhotoToCloudinary(selectedPhotoFile);
+                }
+
+                if (modalMode === 'add') {
+                    // ── NUEVO: Auth + Firestore ──
+                    const password = document.getElementById('userPassword').value;
+                    if (!password || password.length < 6) {
+                        showToast('error', 'La contraseña debe tener al menos 6 caracteres.', 'bg-red-600');
+                        btn.innerHTML = originalHtml;
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    // 1. Crear en Firebase Auth
+                    const credencial = await auth.createUserWithEmailAndPassword(correo, password);
+                    const uid = credencial.user.uid;
+
+                    // 2. Generar employeeId
+                    const employeeId = await generarEmployeeId();
+
+                    // 3. Crear documento en usuariosSistema
+                    await db.collection('usuariosSistema').doc(uid).set({
+                        employeeId,
+                        nombres,
+                        apellidos,
+                        correo,
+                        telefono,
+                        rol,
+                        photoUrl,
+                        estado,
+                        fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
+                        ultimoAcceso: null,
+                    });
+
+                    showToast('check_circle', `Usuario ${nombres} ${apellidos} creado exitosamente.`, 'bg-aura-green');
+                } else {
+                    // ── EDITAR: Solo Firestore ──
+                    if (!editingUserId) return;
+
+                    const updateData = {
+                        nombres,
+                        apellidos,
+                        telefono,
+                        rol,
+                        estado,
+                    };
+                    if (selectedPhotoFile) {
+                        updateData.photoUrl = photoUrl;
+                    }
+                    await db.collection('usuariosSistema').doc(editingUserId).update(updateData);
+
+                    showToast('check_circle', `Usuario actualizado correctamente.`, 'bg-blue-600');
+                }
+
+                closeUserModal();
+                await cargarUsuarios();
+
+            } catch (err) {
+                console.error('Error al guardar usuario:', err);
+                let msg = err.message || 'Error desconocido';
+                if (err.code === 'auth/email-already-in-use') {
+                    msg = 'Este correo ya está registrado en el sistema.';
+                }
+                showToast('error', 'Error: ' + msg, 'bg-red-600');
+            } finally {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        }
+
+        // ─────────── Eliminar / Alternar Estado ───────────
+        function confirmUserToggle(uid) {
+            const user = allUsers.find(u => u.uid === uid);
+            const nombre = user ? `${user.nombres || ''} ${user.apellidos || ''}`.trim() : uid;
+            const estadoActual = user?.estado === 'activo';
+            const accion = estadoActual ? 'desactivar' : 'activar';
+
+            const confirmBox = document.createElement('div');
+            confirmBox.className = 'fixed inset-0 bg-gray-900/60 z-[60] flex items-center justify-center backdrop-blur-sm p-4 opacity-0 transition-opacity duration-300';
+            confirmBox.id = 'deleteUserBox';
+
+            confirmBox.innerHTML = `
+                <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl transform scale-95 transition-transform duration-300">
+                    <div class="w-16 h-16 ${estadoActual ? 'bg-red-100' : 'bg-amber-100'} rounded-full flex items-center justify-center mx-auto mb-4 ${estadoActual ? 'text-red-500' : 'text-amber-600'}">
+                        <span class="material-symbols-rounded text-3xl">${estadoActual ? 'person_remove' : 'person_off'}</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-2 text-center capitalize">¿${accion} a este usuario?</h3>
+                    <p class="text-sm text-gray-500 mb-6 text-center">
+                        <span class="font-semibold">${nombre}</span>
+                        ${estadoActual
+                            ? ' perderá acceso al panel de administración.'
+                            : ' recuperará el acceso al panel de administración.'
+                        }
+                    </p>
+
+                    <div class="flex gap-3 justify-center">
+                        <button onclick="closeDeleteConfirm()" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors w-full text-sm">Cancelar</button>
+                        <button onclick="executeToggle('${uid}')" class="px-4 py-2.5 ${estadoActual ? 'bg-red-500 hover:bg-red-600' : 'bg-aura-green hover:bg-green-700'} text-white rounded-xl font-medium transition-colors w-full shadow-sm text-sm flex justify-center items-center gap-1">
+                            <span class="material-symbols-rounded text-[18px]">${estadoActual ? 'toggle_off' : 'toggle_on'}</span>
+                            Sí, ${accion}
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(confirmBox);
+
+            setTimeout(() => {
+                confirmBox.classList.remove('opacity-0');
+                confirmBox.querySelector('div').classList.remove('scale-95');
+                confirmBox.querySelector('div').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeDeleteConfirm() {
+            const box = document.getElementById('deleteUserBox');
+            if (box) {
+                box.classList.add('opacity-0');
+                setTimeout(() => box.remove(), 300);
+            }
+        }
+
+        async function executeToggle(uid) {
+            closeDeleteConfirm();
+
+            const user = allUsers.find(u => u.uid === uid);
+            const nuevoEstado = user?.estado === 'activo' ? 'inactivo' : 'activo';
+            const accion = nuevoEstado === 'activo' ? 'activado' : 'desactivado';
+
+            try {
+                await db.collection('usuariosSistema').doc(uid).update({
+                    estado: nuevoEstado,
+                });
+                showToast(
+                    nuevoEstado === 'activo' ? 'toggle_on' : 'toggle_off',
+                    `Usuario ${accion} correctamente.`,
+                    nuevoEstado === 'activo' ? 'bg-aura-green' : 'bg-gray-600'
+                );
+                await cargarUsuarios();
+            } catch (err) {
+                console.error('Error al cambiar estado:', err);
+                showToast('error', 'Error al cambiar estado: ' + err.message, 'bg-red-600');
+            }
+        }
+
+        // ─────────── Eliminar Permanentemente ───────────
+        function confirmPermanentDelete(uid) {
+            const user = allUsers.find(u => u.uid === uid);
+            const nombre = user ? `${user.nombres || ''} ${user.apellidos || ''}`.trim() : uid;
+
+            const confirmBox = document.createElement('div');
+            confirmBox.className = 'fixed inset-0 bg-gray-900/60 z-[60] flex items-center justify-center backdrop-blur-sm p-4 opacity-0 transition-opacity duration-300';
+            confirmBox.id = 'permanentDeleteBox';
+
+            confirmBox.innerHTML = `
+                <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl transform scale-95 transition-transform duration-300">
+                    <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
+                        <span class="material-symbols-rounded text-3xl">delete_forever</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-2 text-center">¿Eliminar permanentemente?</h3>
+                    <p class="text-sm text-gray-500 mb-2 text-center">
+                        Se eliminará a <span class="font-semibold">${nombre}</span> del sistema.
+                    </p>
+                    <p class="text-xs text-red-500 bg-red-50 rounded-lg p-3 mb-5 text-center font-medium">
+                        <span class="material-symbols-rounded text-[16px] align-middle">warning</span>
+                        Esta acción elimina su cuenta de Firebase Auth y su documento en Firestore. No se puede deshacer.
+                    </p>
+
+                    <div class="flex gap-3 justify-center">
+                        <button onclick="closePermanentDeleteConfirm()" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors w-full text-sm">Cancelar</button>
+                        <button onclick="executePermanentDelete('${uid}')" class="px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl font-medium transition-colors w-full shadow-sm text-sm flex justify-center items-center gap-1">
+                            <span class="material-symbols-rounded text-[18px]">delete_forever</span>
+                            Sí, eliminar
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(confirmBox);
+
+            setTimeout(() => {
+                confirmBox.classList.remove('opacity-0');
+                confirmBox.querySelector('div').classList.remove('scale-95');
+                confirmBox.querySelector('div').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closePermanentDeleteConfirm() {
+            const box = document.getElementById('permanentDeleteBox');
+            if (box) {
+                box.classList.add('opacity-0');
+                setTimeout(() => box.remove(), 300);
+            }
+        }
+
+        async function executePermanentDelete(uid) {
+            closePermanentDeleteConfirm();
+
+            const user = allUsers.find(u => u.uid === uid);
+            const nombre = user ? `${user.nombres || ''} ${user.apellidos || ''}`.trim() : uid;
+
+            try {
+                // 1. Intentar eliminar de Firebase Auth vía Cloud Function
+                try {
+                    const deleteUserFn = firebase.functions().httpsCallable('deleteUser');
+                    await deleteUserFn({ uid });
+                } catch (fnErr) {
+                    // Si la Cloud Function no existe, solo mostrar advertencia
+                    console.warn('No se pudo eliminar de Auth (Cloud Function no disponible):', fnErr);
+                }
+
+                // 2. Eliminar documento de Firestore
+                await db.collection('usuariosSistema').doc(uid).delete();
+
+                // 3. Eliminar del array local
+                allUsers = allUsers.filter(u => u.uid !== uid);
+
+                showToast('delete', `Usuario ${nombre} eliminado permanentemente.`, 'bg-red-600');
+                await cargarUsuarios();
+            } catch (err) {
+                console.error('Error al eliminar usuario:', err);
+                showToast('error', 'Error al eliminar: ' + err.message, 'bg-red-600');
+            }
+        }
+
+        // ─────────── Utilidades ───────────
+        function togglePasswordVisibility() {
+            const passInput = document.getElementById('userPassword');
+            const eyeIcon = document.getElementById('eyeIcon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.textContent = 'visibility_off';
+            } else {
+                passInput.type = 'password';
+                eyeIcon.textContent = 'visibility';
+            }
+        }
+
+        function generateRandomPassword() {
+            const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*";
+            let password = "";
+            for (let i = 0; i < 10; i++) {
+                password += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            const passInput = document.getElementById('userPassword');
+            passInput.value = password;
+            passInput.type = 'text';
+            document.getElementById('eyeIcon').textContent = 'visibility_off';
+            showToast('key', 'Contraseña segura generada', 'bg-blue-600');
+        }
+
+        function showToast(icon, message, bgColorClass) {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-4 right-4 ${bgColorClass} text-white px-5 py-3.5 rounded-xl shadow-xl transform transition-all duration-300 translate-y-10 opacity-0 flex items-center gap-3 z-50`;
+            toast.innerHTML = `
+                <span class="material-symbols-rounded">${icon}</span>
+                <span class="font-medium text-sm tracking-wide">${message}</span>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.remove('translate-y-10', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
