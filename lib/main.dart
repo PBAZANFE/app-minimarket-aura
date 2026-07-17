@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'pantalla_login.dart';
+import 'servicios/producto_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,8 @@ void main() async {
       appId: '1:30983630162:web:509c877bef40d7da6a1e8b',
     ),
   );
+
+  await ProductoService().inicializar();
 
   runApp(const MinimarketApp());
 }

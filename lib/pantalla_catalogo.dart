@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'modelos/producto.dart';
-import 'servicios/carga_productos.dart';
+import 'servicios/producto_service.dart';
 import 'servicios/carrito_service.dart';
 import 'servicios/favoritos_service.dart';
 
@@ -20,21 +20,7 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
   final Color textColor = const Color(0xFF111827);
   final Color textLightColor = const Color(0xFF6B7280);
   final FavoritosService _favoritosService = FavoritosService();
-
-  static const Map<String, Color> _colorCategoria = {
-    'Frutas y Verduras': Color(0xFF10B981),
-    'Lácteos': Color(0xFF3B82F6),
-    'Carnes': Color(0xFFEF4444),
-    'Abarrotes': Color(0xFFF59E0B),
-    'Bebidas': Color(0xFF06B6D4),
-    'Embutidos': Color(0xFFEC4899),
-    'Higiene y Salud': Color(0xFF8B5CF6),
-    'Limpieza': Color(0xFF14B8A6),
-  };
-
-  Color _colorPara(String categoria) {
-    return _colorCategoria[categoria] ?? const Color(0xFF6B7280);
-  }
+  final ProductoService _productoService = ProductoService();
 
   void _toggleFavorito(String nombre) {
     final eraFavorito = _favoritosService.isFavorito(nombre);
@@ -90,17 +76,19 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
   void initState() {
     super.initState();
     _categoriaSeleccionada = widget.categoriaInicial;
-    _cargarDatos();
+    _productoService.addListener(_onProductosActualizados);
+    _onProductosActualizados();
   }
 
-  Future<void> _cargarDatos() async {
-    final productos = await CargaProductos.cargarProductos();
+  void _onProductosActualizados() {
     if (!mounted) return;
     setState(() {
-      _todosLosProductos = productos;
-      _cargando = false;
+      _todosLosProductos = _productoService.productos;
+      _cargando = _productoService.cargando;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCategory());
+    if (!_cargando) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCategory());
+    }
   }
 
   @override
@@ -127,13 +115,21 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
 
   @override
   void dispose() {
+    _productoService.removeListener(_onProductosActualizados);
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
+  double _parsePrecio(String precio) {
+    return double.tryParse(
+          precio.replaceAll('S/', '').replaceAll('\$', '').trim(),
+        ) ??
+        0.0;
+  }
+
   List<Producto> _filtrarProductos() {
-    var productos = _todosLosProductos;
+    var productos = _todosLosProductos.toList();
 
     if (_categoriaSeleccionada != 'Todos') {
       productos = productos
@@ -154,10 +150,8 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
       } else if (_ordenSeleccionado == 'Z - A') {
         return b.nombre.compareTo(a.nombre);
       } else {
-        double precioA =
-            double.parse(a.precio.replaceAll('\$', ''));
-        double precioB =
-            double.parse(b.precio.replaceAll('\$', ''));
+        double precioA = _parsePrecio(a.precio);
+        double precioB = _parsePrecio(b.precio);
         if (_ordenSeleccionado == 'Menor Precio') {
           return precioA.compareTo(precioB);
         } else {
@@ -419,7 +413,8 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
       itemCount: productos.length,
       itemBuilder: (context, index) {
         final prod = productos[index];
-        final catColor = _colorPara(prod.categoria);
+        final catColor = prod.colorObj;
+        final agotado = prod.agotado;
 
         return Container(
           decoration: BoxDecoration(
@@ -442,30 +437,54 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
                   children: [
                     Expanded(
                       child: Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: prod.imagen.isNotEmpty
-                              ? Image.network(
-                                  prod.imagen,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  fit: BoxFit.cover,
-                                )
-                              : Container(
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: catColor.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.image_outlined,
-                                      size: 50,
-                                      color: catColor.withValues(alpha: 0.4),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: prod.imagen.isNotEmpty
+                                  ? Image.network(
+                                      prod.imagen,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Container(
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      decoration: BoxDecoration(
+                                        color: catColor.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          Icons.image_outlined,
+                                          size: 50,
+                                          color: catColor.withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            if (agotado)
+                              Positioned.fill(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    child: const Center(
+                                      child: Text(
+                                        'AGOTADO',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -523,16 +542,36 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
                           ),
                         ),
                         Material(
-                          color: const Color(0xFF064E3B),
+                          color: agotado ? Colors.grey.shade300 : const Color(0xFF064E3B),
                           borderRadius: BorderRadius.circular(16),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => _carritoService.agregarProducto(prod),
-                            child: const SizedBox(
+                            onTap: agotado
+                                ? null
+                                : () {
+                                    if (!_carritoService.agregarProducto(prod)) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: const Row(
+                                            children: [
+                                              Icon(Icons.inventory_2_outlined, color: Colors.white, size: 18),
+                                              SizedBox(width: 8),
+                                              Text('Producto agotado', style: TextStyle(fontWeight: FontWeight.w600)),
+                                            ],
+                                          ),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          duration: const Duration(seconds: 2),
+                                          backgroundColor: const Color(0xFFDC2626),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: SizedBox(
                               height: 32,
                               width: 32,
                               child: Icon(Icons.add,
-                                  color: Colors.white, size: 20),
+                                  color: agotado ? Colors.grey.shade500 : Colors.white, size: 20),
                             ),
                           ),
                         ),
@@ -541,6 +580,26 @@ class _PantallaCatalogoState extends State<PantallaCatalogo> {
                   ],
                 ),
               ),
+              if (agotado)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'Agotado',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 8,
                 right: 8,

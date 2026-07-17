@@ -7,7 +7,8 @@ import 'carrito/carrito.dart';
 import 'servicios/carrito_service.dart';
 import 'servicios/favoritos_service.dart';
 import 'modelos/producto.dart';
-import 'servicios/carga_productos.dart';
+import 'servicios/producto_service.dart';
+import 'servicios/pedido_service.dart';
 
 class PantallaPrincipal extends StatefulWidget {
   final int initialTab;
@@ -26,17 +27,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   List<Producto> _productosDestacados = [];
   Timer? _timer;
   final FavoritosService _favoritosService = FavoritosService();
-
-  static const Map<String, Color> _colorCategoria = {
-    'Frutas y Verduras': Color(0xFF10B981),
-    'Lácteos': Color(0xFF3B82F6),
-    'Carnes': Color(0xFFEF4444),
-    'Abarrotes': Color(0xFFF59E0B),
-    'Bebidas': Color(0xFF06B6D4),
-    'Embutidos': Color(0xFFEC4899),
-    'Higiene y Salud': Color(0xFF8B5CF6),
-    'Limpieza': Color(0xFF14B8A6),
-  };
+  final ProductoService _productoService = ProductoService();
 
   // Paleta de colores minimalista y verde
   static const Color primaryGreen = Color(0xFF059669);
@@ -75,11 +66,41 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
     super.initState();
     _indiceNav = widget.initialTab;
     _iniciarAutoSlide();
-    _cargarDestacados();
+    _productoService.addListener(_onProductosActualizados);
+    _onProductosActualizados();
+    _iniciarPedidoListener();
   }
 
-  Color _colorPara(String categoria) {
-    return _colorCategoria[categoria] ?? const Color(0xFF6B7280);
+  void _iniciarPedidoListener() {
+    final pedidoService = PedidoService();
+    pedidoService.inicializar();
+    pedidoService.onPedidoCancelado = (pedido) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.cancel_rounded, size: 48, color: Colors.red.shade400),
+          title: const Text('Pedido cancelado'),
+          content: Text(
+            'Tu pedido ${pedido.id} ha sido cancelado por el administrador. Tu dinero fue reembolsado',
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      );
+    };
+  }
+
+  void _onProductosActualizados() {
+    if (!mounted) return;
+    setState(() {
+      _productosDestacados = _productoService.destacados;
+    });
   }
 
   void _toggleFavorito(String nombre) {
@@ -107,14 +128,6 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
     setState(() {});
   }
 
-  Future<void> _cargarDestacados() async {
-    final todos = await CargaProductos.cargarProductos();
-    if (!mounted) return;
-    setState(() {
-      _productosDestacados = todos.where((p) => p.destacado).toList();
-    });
-  }
-
   void _iniciarAutoSlide() {
     _timer = Timer.periodic(const Duration(seconds: 6), (timer) {
       if (_pageController.hasClients) {
@@ -132,11 +145,19 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   void dispose() {
     _timer?.cancel();
     _pageController.dispose();
+    _productoService.removeListener(_onProductosActualizados);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_productoService.cargando && _productosDestacados.isEmpty) {
+      return const Scaffold(
+        backgroundColor: bgColor,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
@@ -464,7 +485,8 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       itemCount: productos.length,
       itemBuilder: (context, index) {
         final prod = productos[index];
-        final catColor = _colorPara(prod.categoria);
+        final catColor = prod.colorObj;
+        final agotado = prod.agotado;
 
         return Container(
           decoration: BoxDecoration(
@@ -487,60 +509,84 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   children: [
                     Expanded(
                       child: Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: prod.imagen.isNotEmpty
-                              ? Image.network(
-                                  prod.imagen,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder: (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
-                                    return Container(
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: prod.imagen.isNotEmpty
+                                  ? Image.network(
+                                      prod.imagen,
                                       width: double.infinity,
-                                      color: const Color(0xFFF3F4F6),
-                                      child: Center(
-                                        child: CircularProgressIndicator(
-                                          value: loadingProgress.expectedTotalBytes != null
-                                              ? loadingProgress.cumulativeBytesLoaded /
-                                                  loadingProgress.expectedTotalBytes!
-                                              : null,
-                                          color: catColor,
-                                          strokeWidth: 2,
-                                        ),
+                                      height: double.infinity,
+                                      fit: BoxFit.cover,
+                                      loadingBuilder: (context, child, loadingProgress) {
+                                        if (loadingProgress == null) return child;
+                                        return Container(
+                                          width: double.infinity,
+                                          color: const Color(0xFFF3F4F6),
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              value: loadingProgress.expectedTotalBytes != null
+                                                  ? loadingProgress.cumulativeBytesLoaded /
+                                                      loadingProgress.expectedTotalBytes!
+                                                  : null,
+                                              color: catColor,
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return Container(
+                                          width: double.infinity,
+                                          color: const Color(0xFFF3F4F6),
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.image_not_supported_outlined,
+                                              size: 32,
+                                              color: Colors.grey.shade400,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    )
+                                  : Container(
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      decoration: BoxDecoration(
+                                        color: catColor.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
-                                    );
-                                  },
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Container(
-                                      width: double.infinity,
-                                      color: const Color(0xFFF3F4F6),
                                       child: Center(
                                         child: Icon(
-                                          Icons.image_not_supported_outlined,
-                                          size: 32,
-                                          color: Colors.grey.shade400,
+                                          Icons.image_outlined,
+                                          size: 50,
+                                          color: catColor.withValues(alpha: 0.4),
                                         ),
                                       ),
-                                    );
-                                  },
-                                )
-                              : Container(
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: catColor.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.image_outlined,
-                                      size: 50,
-                                      color: catColor.withValues(alpha: 0.4),
+                                    ),
+                            ),
+                            if (agotado)
+                              Positioned.fill(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    child: const Center(
+                                      child: Text(
+                                        'AGOTADO',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -598,16 +644,36 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                           ),
                         ),
                         Material(
-                          color: const Color(0xFF064E3B),
+                          color: agotado ? Colors.grey.shade300 : const Color(0xFF064E3B),
                           borderRadius: BorderRadius.circular(16),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => _carritoService.agregarProducto(prod),
-                            child: const SizedBox(
+                            onTap: agotado
+                                ? null
+                                : () {
+                                    if (!_carritoService.agregarProducto(prod)) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: const Row(
+                                            children: [
+                                              Icon(Icons.inventory_2_outlined, color: Colors.white, size: 18),
+                                              SizedBox(width: 8),
+                                              Text('Producto agotado', style: TextStyle(fontWeight: FontWeight.w600)),
+                                            ],
+                                          ),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          duration: const Duration(seconds: 2),
+                                          backgroundColor: const Color(0xFFDC2626),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: SizedBox(
                               height: 32,
                               width: 32,
                               child: Icon(Icons.add,
-                                  color: Colors.white, size: 20),
+                                  color: agotado ? Colors.grey.shade500 : Colors.white, size: 20),
                             ),
                           ),
                         ),
@@ -616,6 +682,26 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   ],
                 ),
               ),
+              if (agotado)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'Agotado',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 8,
                 right: 8,

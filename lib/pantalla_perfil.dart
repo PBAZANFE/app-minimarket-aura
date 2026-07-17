@@ -67,12 +67,21 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           }
           _puntosAura -= 1000;
           await _authService.actualizarPuntos(_puntosAura);
-          final cupones = _cuponService.cupones;
-          final aleatorio = cupones[Random().nextInt(cupones.length)];
-          _cuponService.activar(aleatorio.codigo);
+          final todosIds = await _cuponService.obtenerTodosIdsGlobales();
+          if (todosIds.isEmpty) {
+            if (ctx.mounted) Navigator.pop(ctx);
+            return;
+          }
+          final yaTiene = _cuponService.disponibles.map((cc) => cc.cuponId).toSet();
+          final disponibles = todosIds.where((id) => !yaTiene.contains(id)).toList();
+          final elegido = disponibles.isNotEmpty
+              ? disponibles[Random().nextInt(disponibles.length)]
+              : todosIds[Random().nextInt(todosIds.length)];
+          await _cuponService.asignarCuponACliente(elegido);
+          final g = _cuponService.getGlobal(elegido);
           setState(() {});
           if (ctx.mounted) Navigator.pop(ctx);
-          _mostrarExitoCanje(aleatorio.descuento, aleatorio.codigo);
+          if (g != null) _mostrarExitoCanje(g.titulo, g.descripcion);
         },
       ),
     );
@@ -104,7 +113,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     );
   }
 
-  void _mostrarExitoCanje(String descuento, String codigo) {
+  void _mostrarExitoCanje(String titulo, String descripcion) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -133,12 +142,15 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                 children: [
                   Icon(Icons.local_activity_rounded, color: primaryGreen, size: 24),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(descuento, style: TextStyle(fontWeight: FontWeight.bold, color: primaryGreen, fontSize: 16)),
-                      Text(codigo, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green.shade800, fontFamily: 'monospace')),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(titulo, style: TextStyle(fontWeight: FontWeight.bold, color: primaryGreen, fontSize: 16)),
+                        const SizedBox(height: 4),
+                        Text(descripcion, style: TextStyle(fontSize: 12, color: Colors.green.shade800, height: 1.3)),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -211,7 +223,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         ),
         content: Text(
           'Debes verificar tu cuenta de correo electrónico para acceder a esta funcionalidad. '
-          'Ve a Configuracion > Seguridad > Y verifica tu perfil.',
+          'Ve a Configuracion > Seguridad > Verificar mi cuenta.',
           style: TextStyle(color: Colors.grey.shade700, height: 1.5),
         ),
         actions: [
@@ -251,29 +263,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             letterSpacing: -0.5,
           ),
         ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.grey.shade200),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 5,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: IconButton(
-              icon: Icon(Icons.notifications_none_rounded, color: textColor),
-              onPressed: () {},
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-        ],
+        actions: [],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 40),
@@ -285,47 +275,30 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Row(
               children: [
-                Stack(
-                  children: [
-                    Container(
-                      width: 90,
-                      height: 90,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFFECFDF5),
-                        border: Border.all(color: Colors.white, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                        image: _photoUrl.isNotEmpty
-                            ? DecorationImage(
-                                image: NetworkImage(_photoUrl),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
+                Container(
+                  width: 90,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFECFDF5),
+                    border: Border.all(color: Colors.white, width: 4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
-                      child: _photoUrl.isEmpty
-                          ? const Icon(Icons.person_rounded, size: 44, color: Color(0xFF059669))
-                          : null,
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: primaryGreen,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: const Icon(Icons.edit, color: Colors.white, size: 14),
-                      ),
-                    ),
-                  ],
+                    ],
+                    image: _photoUrl.isNotEmpty
+                        ? DecorationImage(
+                            image: NetworkImage(_photoUrl),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: _photoUrl.isEmpty
+                      ? const Icon(Icons.person_rounded, size: 44, color: Color(0xFF059669))
+                      : null,
                 ),
                 const SizedBox(width: 20),
                 Expanded(
@@ -421,13 +394,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   child: ListenableBuilder(
                     listenable: _cuponService,
                     builder: (context, _) {
-                      final activos = _cuponService.activados.length;
+                      final disponibles = _cuponService.disponibles.length;
                       return _construirTarjetaResumen(
                         icono: Icons.local_activity_rounded,
                         colorIcono: primaryGreen,
                         fondoIcono: const Color(0xFFECFDF5),
                         titulo: 'Mis Cupones',
-                        valor: '$activos ${activos == 1 ? 'activo' : 'activos'}',
+                        valor: '$disponibles ${disponibles == 1 ? 'cupón' : 'cupones'}',
                         onTap: () {
                           Navigator.push(
                             context,
@@ -486,7 +459,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                     context,
                     MaterialPageRoute(
                         builder: (context) => const PantallaConfiguracion()),
-                  );
+                  ).then((_) => _cargarPerfil());
                 }),
                 _construirOpcionMenu(Icons.favorite_rounded, 'Favoritos',
                     onTap: () {

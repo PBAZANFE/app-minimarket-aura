@@ -21,6 +21,7 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos> {
   @override
   void initState() {
     super.initState();
+    _pedidoService.inicializar();
     _pedidoService.addListener(_onChanged);
   }
 
@@ -65,32 +66,49 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos> {
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
-        child: Column(
-          children: [
-            _construirCabecera(),
-            _construirTabs(),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.05),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
+        child: _pedidoService.cargando
+            ? const Center(child: CircularProgressIndicator())
+            : _pedidoService.error != null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.error_outline_rounded, size: 64, color: Colors.red.shade300),
+                        const SizedBox(height: 16),
+                        Text(
+                          _pedidoService.error!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14, color: Colors.red.shade400),
+                        ),
+                      ],
                     ),
-                  );
-                },
-                child: _construirContenidoTab(),
+                  )
+                : Column(
+                children: [
+                  _construirCabecera(),
+                  _construirTabs(),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (Widget child, Animation<double> animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.05),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: _construirContenidoTab(),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -261,32 +279,45 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos> {
     );
   }
 
+  String _estadoLegible(String estado) {
+    switch (estado) {
+      case 'entregado':
+        return 'Entregado';
+      case 'en camino':
+        return 'En camino';
+      case 'cancelado':
+        return 'Cancelado';
+      default:
+        return 'Preparando';
+    }
+  }
+
   Widget _construirTarjetaPedidoDesdeModelo(Pedido pedido) {
-    final esEntregado = pedido.estado == 'Entregado';
-    final esCancelado = pedido.estado == 'Cancelado';
-    final esEnCamino = pedido.estado == 'En camino';
+    final esEntregado = pedido.estado == 'entregado';
+    final esCancelado = pedido.estado == 'cancelado';
+    final esEnCamino = pedido.estado == 'en camino';
 
     Color estadoColor;
     Color estadoFondo;
     IconData estadoIcono;
 
     switch (pedido.estado) {
-      case 'Entregado':
+      case 'entregado':
         estadoColor = primaryGreen;
         estadoFondo = const Color(0xFFECFDF5);
         estadoIcono = Icons.check_circle_rounded;
         break;
-      case 'En camino':
+      case 'en camino':
         estadoColor = Colors.blue.shade600;
         estadoFondo = Colors.blue.shade50;
         estadoIcono = Icons.local_shipping_rounded;
         break;
-      case 'Cancelado':
+      case 'cancelado':
         estadoColor = Colors.red.shade600;
         estadoFondo = Colors.red.shade50;
         estadoIcono = Icons.cancel_rounded;
         break;
-      default: // Preparando
+      default: // preparando
         estadoColor = Colors.amber.shade700;
         estadoFondo = Colors.amber.shade50;
         estadoIcono = Icons.inventory_2_rounded;
@@ -294,12 +325,12 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos> {
 
     return _construirTarjetaPedido(
       orden: pedido.id,
-      estadoTexto: pedido.estado,
+      estadoTexto: _estadoLegible(pedido.estado),
       estadoIcono: estadoIcono,
       estadoColor: estadoColor,
       estadoFondo: estadoFondo,
       articulos: '${pedido.cantidadArticulos} artículo${pedido.cantidadArticulos != 1 ? 's' : ''}',
-      fecha: _formatearFecha(pedido.fecha),
+      fecha: _formatearFecha(pedido.fechaPedido),
       descripcion: pedido.descripcion,
       totalTitulo: esEntregado ? 'Total pagado' : 'Total a pagar',
       total: 'S/ ${pedido.total.toStringAsFixed(2)}',

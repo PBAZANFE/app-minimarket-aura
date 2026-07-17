@@ -1,10 +1,10 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import '../servicios/carrito_service.dart';
 import '../servicios/pago_service.dart';
 import '../servicios/pedido_service.dart';
 import '../servicios/cupon_service.dart';
 import '../servicios/direccion_service.dart';
+
 import '../pantalla_principal.dart';
 import '../perfil/direcciones_envio.dart';
 import '../perfil/metodos_pago.dart';
@@ -38,12 +38,12 @@ class _PantallaCheckoutState extends State<PantallaCheckout> {
   double get _descuentoReal {
     final aplicado = _cuponService.aplicado;
     if (aplicado == null) return 0;
-    return _subtotalReal * aplicado.multiplicadorDescuento;
+    return aplicado.calcularDescuento(_subtotalReal);
   }
 
   double get _costoEnvio {
     final aplicado = _cuponService.aplicado;
-    return (aplicado != null && aplicado.envioGratis) ? 0.0 : 1.50;
+    return (aplicado != null && aplicado.esEnvioGratis) ? 0.0 : 1.50;
   }
 
   double get _totalReal => _subtotalReal - _descuentoReal + _costoEnvio;
@@ -56,6 +56,7 @@ class _PantallaCheckoutState extends State<PantallaCheckout> {
     _pagoService.addListener(_onChanged);
     _cuponService.addListener(_onChanged);
     _direccionService.addListener(_onChanged);
+    _direccionService.cargarDirecciones();
   }
 
   @override
@@ -73,6 +74,11 @@ class _PantallaCheckoutState extends State<PantallaCheckout> {
   }
 
   void _validarYConfirmar() {
+    if (_direccionService.predeterminada == null) {
+      _mostrarAlerta('Dirección requerida', 'Agrega una dirección de envío antes de confirmar el pedido.');
+      return;
+    }
+
     if (_metodoPagoSeleccionado.isEmpty) {
       _mostrarAlerta('Método de pago requerido', 'Selecciona un método de pago para continuar.');
       return;
@@ -122,26 +128,60 @@ class _PantallaCheckoutState extends State<PantallaCheckout> {
     setState(() => _isProcessing = true);
     await Future.delayed(const Duration(milliseconds: 1500));
 
-    final pedidoId = '#AURA-${1000 + Random().nextInt(9000)}';
-    final pedido = Pedido(
-      id: pedidoId,
-      items: _carritoService.items
-          .map((item) => CartItem(producto: item.producto, cantidad: item.cantidad))
-          .toList(),
-      subtotal: _subtotalReal,
-      total: _totalReal,
-      fecha: DateTime.now(),
-    );
-    PedidoService().agregarPedido(pedido);
-    _carritoService.vaciar();
-    CuponService().desactivarTodos();
+    final dir = _direccionService.predeterminada;
+    final cupon = _cuponService.aplicado;
 
-    if (mounted) {
-      setState(() {
-        _ultimoPedidoId = pedidoId;
-        _isProcessing = false;
-        _isSuccess = true;
-      });
+    final items = _carritoService.items.map((item) {
+      return PedidoItem(
+        productoId: item.producto.id,
+        titulo: item.producto.nombre,
+        imagen: item.producto.imagen,
+        precio: item.producto.precio,
+        cantidad: item.cantidad,
+      );
+    }).toList();
+
+    final pedido = await PedidoService().registrarPedido(
+      direccion: dir?.direccion ?? '',
+      referencia: dir?.referencia ?? '',
+      receptor: dir?.receptor ?? '',
+      telefono: dir?.telefonoReceptor ?? '',
+      subtotal: _subtotalReal,
+      descuento: _descuentoReal,
+      envio: _costoEnvio,
+      total: _totalReal,
+      metodoPago: _metodoPagoSeleccionado,
+      items: items,
+      cuponId: cupon?.id,
+      cuponDescuento: _descuentoReal,
+    );
+
+    if (pedido != null) {
+      _carritoService.vaciar();
+      if (cupon != null) {
+        await _cuponService.marcarComoUsado(cupon.id);
+      }
+      CuponService().desactivarTodos();
+
+      if (mounted) {
+        setState(() {
+          _ultimoPedidoId = pedido.id;
+          _isProcessing = false;
+          _isSuccess = true;
+        });
+      }
+    } else {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Error al registrar el pedido. Intenta de nuevo.'),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     }
   }
 

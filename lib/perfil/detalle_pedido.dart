@@ -82,12 +82,13 @@ class PantallaDetallePedido extends StatelessWidget {
   }
 
   Widget _construirTracker() {
-    if (pedido.estado == 'Cancelado') {
+    if (pedido.estado == 'cancelado') {
       return _construirTrackerCancelado();
     }
 
     final pasos = ['Preparando', 'En camino', 'Entregado'];
-    final pasoActual = pasos.indexOf(pedido.estado);
+    final estados = ['preparando', 'en camino', 'entregado'];
+    final pasoActual = estados.indexOf(pedido.estado);
     final indice = pasoActual >= 0 ? pasoActual : 0;
 
     return Container(
@@ -250,7 +251,7 @@ class PantallaDetallePedido extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade100),
                   image: DecorationImage(
-                    image: NetworkImage(item.producto.imagen),
+                    image: NetworkImage(item.imagen),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -261,13 +262,8 @@ class PantallaDetallePedido extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.producto.nombre,
+                      item.titulo,
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textColor),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.producto.categoria,
-                      style: TextStyle(fontSize: 12, color: textLightColor),
                     ),
                   ],
                 ),
@@ -276,7 +272,7 @@ class PantallaDetallePedido extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    item.producto.precio,
+                    item.precio,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: primaryGreen),
                   ),
                   const SizedBox(height: 2),

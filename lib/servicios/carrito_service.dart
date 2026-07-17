@@ -40,7 +40,8 @@ class CarritoService extends ChangeNotifier {
     return total;
   }
 
-  void agregarProducto(Producto producto) {
+  bool agregarProducto(Producto producto) {
+    if (producto.stock == 0) return false;
     final index = _items.indexWhere((item) => item.producto.nombre == producto.nombre);
     if (index != -1) {
       _items[index].cantidad++;
@@ -48,6 +49,7 @@ class CarritoService extends ChangeNotifier {
       _items.add(CartItem(producto: producto));
     }
     notifyListeners();
+    return true;
   }
 
   void quitarProducto(int index) {

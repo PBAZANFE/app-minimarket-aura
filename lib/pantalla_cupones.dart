@@ -14,15 +14,21 @@ class _PantallaCuponesState extends State<PantallaCupones> {
   final Color lightGreen = const Color(0xFF10B981);
   final Color accentColor = const Color(0xFF047857);
   final Color bgColor = const Color(0xFFF9FAFB);
-  final Color textColor = const Color(0xFF111827);
 
   String _filtroSeleccionado = 'Disponibles';
   final List<String> _filtros = ['Disponibles', 'Usados', 'Expirados'];
+  bool _cargando = true;
 
   @override
   void initState() {
     super.initState();
     _cuponService.addListener(_onChanged);
+    _inicializar();
+  }
+
+  Future<void> _inicializar() async {
+    await _cuponService.cargarCupones();
+    if (mounted) setState(() => _cargando = false);
   }
 
   @override
@@ -35,6 +41,25 @@ class _PantallaCuponesState extends State<PantallaCupones> {
     if (mounted) setState(() {});
   }
 
+  String _tipoDisplay(String tipo) {
+    switch (tipo) {
+      case 'porcentaje':
+        return 'Online y Tienda';
+      case 'monto_fijo':
+        return 'Online y Tienda';
+      case 'envio_gratis':
+        return 'Solo Online';
+      case 'dos_por_uno':
+        return 'Online y Tienda';
+      case 'producto_gratis':
+        return 'Solo Online';
+      case 'regalo':
+        return 'Regalo Especial';
+      default:
+        return 'Online y Tienda';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -43,16 +68,18 @@ class _PantallaCuponesState extends State<PantallaCupones> {
         children: [
           _construirCabecera(),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 16, bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _construirSeccionDescuentos(),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
+            child: _cargando
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF059669)))
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.only(top: 16, bottom: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _construirSeccionDescuentos(),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
@@ -136,7 +163,7 @@ class _PantallaCuponesState extends State<PantallaCupones> {
   }
 
   Widget _construirSeccionDescuentos() {
-    List<Cupon> cupones;
+    List<CuponCliente> cupones;
     String titulo;
     IconData icono;
 
@@ -184,14 +211,19 @@ class _PantallaCuponesState extends State<PantallaCupones> {
               ),
             )
           else
-            ...cupones.map((cupon) => _construirTarjetaCupon(cupon)),
+            ...cupones.map((cc) {
+              final g = _cuponService.getGlobal(cc.cuponId);
+              if (g == null) return const SizedBox.shrink();
+              return _construirTarjetaCupon(cc, g);
+            }),
         ],
       ),
     );
   }
 
-  Widget _construirTarjetaCupon(Cupon cupon) {
-    final bool activado = cupon.activado;
+  Widget _construirTarjetaCupon(CuponCliente cc, CuponGlobal g) {
+    final bool esAplicado = _cuponService.aplicado?.id == g.id;
+    final bool esDisponible = cc.estado == 'disponible';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -199,12 +231,12 @@ class _PantallaCuponesState extends State<PantallaCupones> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: activado ? primaryGreen : Colors.grey.shade200,
-          width: activado ? 1.5 : 1,
+          color: esAplicado ? primaryGreen : Colors.grey.shade200,
+          width: esAplicado ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: (activado ? primaryGreen : Colors.black).withValues(alpha: activado ? 0.1 : 0.02),
+            color: (esAplicado ? primaryGreen : Colors.black).withValues(alpha: esAplicado ? 0.1 : 0.02),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -221,9 +253,9 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                 angle: -0.785398,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 4),
-                  color: activado ? primaryGreen.withValues(alpha: 0.15) : lightGreen.withValues(alpha: 0.15),
+                  color: esAplicado ? primaryGreen.withValues(alpha: 0.15) : lightGreen.withValues(alpha: 0.15),
                   child: Text(
-                    cupon.tipo,
+                    _tipoDisplay(g.tipo),
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: primaryGreen),
                   ),
                 ),
@@ -243,8 +275,13 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                         decoration: BoxDecoration(
                           color: const Color(0xFFF3F4F6),
                           borderRadius: BorderRadius.circular(12),
+                          image: g.imagen.isNotEmpty
+                              ? DecorationImage(image: NetworkImage(g.imagen), fit: BoxFit.cover)
+                              : null,
                         ),
-                        child: Icon(Icons.shopping_basket_outlined, color: Colors.grey.shade400, size: 32),
+                        child: g.imagen.isEmpty
+                            ? Icon(Icons.shopping_basket_outlined, color: Colors.grey.shade400, size: 32)
+                            : null,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -254,11 +291,11 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: activado ? accentColor : primaryGreen,
+                                color: esAplicado ? accentColor : primaryGreen,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                cupon.descuento,
+                                g.descuento,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -268,7 +305,7 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              cupon.descripcion,
+                              g.descripcion,
                               style: const TextStyle(
                                 color: Color(0xFF374151),
                                 fontSize: 13,
@@ -281,37 +318,36 @@ class _PantallaCuponesState extends State<PantallaCupones> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: activado
-                          ? () => _cuponService.desactivar(cupon.codigo)
-                          : () => _cuponService.activar(cupon.codigo),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: activado ? const Color(0xFFECFDF5) : Colors.white,
-                        foregroundColor: primaryGreen,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: primaryGreen, width: 1.5),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (activado) ...[
-                            const Icon(Icons.check_circle_rounded, size: 18),
-                            const SizedBox(width: 8),
-                          ],
-                          Text(
-                            activado ? 'Cupón activado' : 'Activar cupón',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  if (esDisponible)
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => _cuponService.aplicarCupon(g.id),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: esAplicado ? const Color(0xFFECFDF5) : Colors.white,
+                          foregroundColor: primaryGreen,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: primaryGreen, width: 1.5),
                           ),
-                        ],
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (esAplicado) ...[
+                              const Icon(Icons.check_circle_rounded, size: 18),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              esAplicado ? 'Cupón aplicado' : 'Aplicar cupón',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -320,7 +356,6 @@ class _PantallaCuponesState extends State<PantallaCupones> {
       ),
     );
   }
-
 }
 
 // --- CLIPPERS ---

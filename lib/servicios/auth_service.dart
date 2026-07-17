@@ -126,4 +126,37 @@ class AuthService extends ChangeNotifier {
     await _auth.signOut();
     notifyListeners();
   }
+
+  Future<void> cambiarContrasena(String currentPassword, String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return;
+
+    final credential = EmailAuthProvider.credential(
+      email: user.email!,
+      password: currentPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+  }
+
+  Future<void> enviarVerificacionCorreo() async {
+    await _auth.currentUser?.sendEmailVerification();
+  }
+
+  Future<bool> verificarCorreo() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    await user.reload();
+    final verificado = _auth.currentUser?.emailVerified ?? false;
+
+    if (verificado) {
+      await _firestore.collection('usuarios-clientes').doc(user.uid).update({
+        'correoVerificado': true,
+      });
+      notifyListeners();
+    }
+
+    return verificado;
+  }
 }

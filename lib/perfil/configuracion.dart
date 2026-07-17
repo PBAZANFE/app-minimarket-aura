@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'editar_perfil.dart';
+import 'seguridad.dart';
 
 class PantallaConfiguracion extends StatefulWidget {
   const PantallaConfiguracion({super.key});
@@ -52,7 +53,12 @@ class _PantallaConfiguracionState extends State<PantallaConfiguracion> {
                     _construirItemOpcion(
                       icono: Icons.lock_outline_rounded,
                       titulo: 'Seguridad y Contraseña',
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const PantallaSeguridad()),
+                        );
+                      },
                     ),
                   ]),
                   const SizedBox(height: 24),

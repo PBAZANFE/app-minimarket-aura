@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../servicios/favoritos_service.dart';
 import '../servicios/carrito_service.dart';
-import '../servicios/carga_productos.dart';
+import '../servicios/producto_service.dart';
 import '../modelos/producto.dart';
 
 class PantallaFavoritos extends StatefulWidget {
@@ -14,7 +14,7 @@ class PantallaFavoritos extends StatefulWidget {
 class _PantallaFavoritosState extends State<PantallaFavoritos> {
   final FavoritosService _favoritosService = FavoritosService();
   final CarritoService _carritoService = CarritoService();
-  bool _cargando = true;
+  final ProductoService _productoService = ProductoService();
 
   static const Color bgColor = Color(0xFFF9FAFB);
   static const Color textColor = Color(0xFF111827);
@@ -22,13 +22,18 @@ class _PantallaFavoritosState extends State<PantallaFavoritos> {
   @override
   void initState() {
     super.initState();
-    _cargarFavoritos();
+    _productoService.addListener(_onProductosActualizados);
   }
 
-  Future<void> _cargarFavoritos() async {
-    await CargaProductos.cargarProductos();
+  void _onProductosActualizados() {
     if (!mounted) return;
-    setState(() => _cargando = false);
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _productoService.removeListener(_onProductosActualizados);
+    super.dispose();
   }
 
   @override
@@ -36,14 +41,14 @@ class _PantallaFavoritosState extends State<PantallaFavoritos> {
     return ListenableBuilder(
       listenable: _favoritosService,
       builder: (context, _) {
-        if (_cargando) {
+        if (_productoService.cargando) {
           return const Scaffold(
             backgroundColor: bgColor,
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        final todos = CargaProductos.cache ?? [];
+        final todos = _productoService.productos;
         final favoritosNombres = _favoritosService.favoritos;
         final productos = todos.where((p) => favoritosNombres.contains(p.nombre)).toList();
 
@@ -85,44 +90,71 @@ class _PantallaFavoritosState extends State<PantallaFavoritos> {
       itemCount: productos.length,
       itemBuilder: (context, index) {
         final prod = productos[index];
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+        final agotado = prod.agotado;
+        return Stack(
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                  child: prod.imagen.isNotEmpty
-                      ? Image.network(
-                          prod.imagen,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            color: const Color(0xFFF3F4F6),
-                            child: Center(
-                              child: Icon(Icons.image_not_supported_outlined,
-                                  size: 32, color: Colors.grey.shade400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                      child: prod.imagen.isNotEmpty
+                          ? Image.network(
+                              prod.imagen,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => Container(
+                                color: const Color(0xFFF3F4F6),
+                                child: Center(
+                                  child: Icon(Icons.image_not_supported_outlined,
+                                      size: 32, color: Colors.grey.shade400),
+                                ),
+                              ),
+                            )
+                          : Container(
+                              color: const Color(0xFFF3F4F6),
+                              child: Center(
+                                child: Icon(Icons.image_outlined,
+                                    size: 48, color: Colors.grey.shade300),
+                              ),
+                            ),
+                    ),
+                    if (agotado)
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            child: const Center(
+                              child: Text(
+                                'AGOTADO',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
                             ),
                           ),
-                        )
-                      : Container(
-                          color: const Color(0xFFF3F4F6),
-                          child: Center(
-                            child: Icon(Icons.image_outlined,
-                                size: 48, color: Colors.grey.shade300),
-                          ),
                         ),
+                      ),
+                  ],
                 ),
               ),
               Padding(
@@ -153,15 +185,36 @@ class _PantallaFavoritosState extends State<PantallaFavoritos> {
                           ),
                         ),
                         Material(
-                          color: const Color(0xFF064E3B),
+                          color: agotado ? Colors.grey.shade300 : const Color(0xFF064E3B),
                           borderRadius: BorderRadius.circular(16),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => _carritoService.agregarProducto(prod),
-                            child: const SizedBox(
+                            onTap: agotado
+                                ? null
+                                : () {
+                                    if (!_carritoService.agregarProducto(prod)) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: const Row(
+                                            children: [
+                                              Icon(Icons.inventory_2_outlined, color: Colors.white, size: 18),
+                                              SizedBox(width: 8),
+                                              Text('Producto agotado', style: TextStyle(fontWeight: FontWeight.w600)),
+                                            ],
+                                          ),
+                                          behavior: SnackBarBehavior.floating,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          duration: const Duration(seconds: 2),
+                                          backgroundColor: const Color(0xFFDC2626),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            child: SizedBox(
                               height: 32,
                               width: 32,
-                              child: Icon(Icons.add, color: Colors.white, size: 20),
+                              child: Icon(Icons.add,
+                                  color: agotado ? Colors.grey.shade500 : Colors.white, size: 20),
                             ),
                           ),
                         ),
@@ -172,7 +225,29 @@ class _PantallaFavoritosState extends State<PantallaFavoritos> {
               ),
             ],
           ),
-        );
+        ),
+        if (agotado)
+          Positioned(
+            top: 8,
+            left: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDC2626),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Agotado',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
       },
     );
   }

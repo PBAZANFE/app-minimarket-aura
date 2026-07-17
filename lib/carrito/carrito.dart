@@ -47,12 +47,12 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
   double _calcularDescuento() {
     final aplicado = _cuponService.aplicado;
     if (aplicado == null) return 0;
-    return _calcularSubtotal() * aplicado.multiplicadorDescuento;
+    return aplicado.calcularDescuento(_calcularSubtotal());
   }
 
   double get _costoEnvio {
     final aplicado = _cuponService.aplicado;
-    return (aplicado != null && aplicado.envioGratis) ? 0.0 : 1.50;
+    return (aplicado != null && aplicado.esEnvioGratis) ? 0.0 : 1.50;
   }
 
   double _calcularTotal() {
@@ -72,14 +72,14 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
 
   void _aplicarCuponManual() {
     String codigo = _cuponController.text.toUpperCase().trim();
-    final cupon = _cuponService.obtenerPorCodigo(codigo);
+    final cupon = _cuponService.buscarEntreDisponibles(codigo);
     if (cupon != null) {
-      _cuponService.aplicarDescuento(cupon.codigo);
-      if (_cuponService.aplicado?.codigo != cupon.codigo) {
+      _cuponService.aplicarDescuento(cupon.id);
+      if (_cuponService.aplicado?.id != cupon.id) {
         _cuponController.clear();
       }
     } else {
-      _cuponService.desaplicarDescuento();
+      _cuponService.desaplicarCupon();
       setState(() => _cuponController.clear());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -400,7 +400,7 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
   }
 
   Widget _construirSeccionCupon() {
-    final cuponesActivados = _cuponService.activados;
+    final cuponesDisponibles = _cuponService.disponibles;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,8 +453,8 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
           ),
         ),
 
-        // Carrusel Horizontal de Cupones Activados
-        if (cuponesActivados.isNotEmpty) ...[
+        // Carrusel Horizontal de Cupones Disponibles
+        if (cuponesDisponibles.isNotEmpty) ...[
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
@@ -473,18 +473,19 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
-              children: cuponesActivados.map((cupon) {
-                final esAplicado = _cuponService.aplicado?.codigo == cupon.codigo;
+              children: cuponesDisponibles.map((cc) {
+                final g = _cuponService.getGlobal(cc.cuponId);
+                if (g == null) return const SizedBox.shrink();
+                final esAplicado = _cuponService.aplicado?.id == g.id;
                 return _construirTarjetaCupon(
-                  titulo: cupon.descuento,
-                  icono: cupon.envioGratis ? Icons.local_shipping_rounded : Icons.sell_rounded,
-                  descripcion: cupon.descripcion,
-                  codigo: cupon.codigo,
+                  titulo: g.descuento,
+                  icono: g.esEnvioGratis ? Icons.local_shipping_rounded : Icons.sell_rounded,
+                  descripcion: g.descripcion,
                   activado: esAplicado,
                   onTap: () {
-                    _cuponService.aplicarDescuento(cupon.codigo);
-                    if (_cuponService.aplicado?.codigo == cupon.codigo) {
-                      _cuponController.text = cupon.codigo;
+                    _cuponService.aplicarDescuento(g.id);
+                    if (_cuponService.aplicado?.id == g.id) {
+                      _cuponController.text = g.id;
                     } else {
                       _cuponController.clear();
                     }
@@ -502,7 +503,6 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
     required String titulo,
     required IconData icono,
     required String descripcion,
-    required String codigo,
     required VoidCallback onTap,
     bool activado = false,
   }) {
@@ -547,23 +547,6 @@ class _PantallaCarritoState extends State<PantallaCarrito> {
               child: Text(
                 descripcion,
                 style: TextStyle(fontSize: 12, color: textLightColor, height: 1.2),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFD1FAE5)),
-              ),
-              child: Text(
-                codigo,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                  color: Colors.green.shade800,
-                ),
               ),
             ),
           ],

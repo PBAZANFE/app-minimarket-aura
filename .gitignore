@@ -51,3 +51,4 @@ ios/Runner/GoogleService-Info.plist
 # Project docs (not code)
 imagenes.txt
 metodologia_proyecto.txt
+.claude/
